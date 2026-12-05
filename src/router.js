@@ -565,3 +565,14 @@ router.get('/vehicle/:id/offers/:offerId/image', async (req, res) => {
 
     sendUploadedImage(res, offer?.imageFilename);
 });
+
+// Error answer for the AJAX requests made with public/js/ui.js (UI.fetchJSON / UI.request):
+// { error: 'Readable message' } and, for validation errors, { errors: { field: 'message' } }.
+// Successful answers send 200/201 with JSON, e.g. res.json({ redirect: '/vehicle/123' })
+export function sendJsonError(res, status, message, errors) {
+    const body = { error: message };
+    if (errors && Object.keys(errors).length > 0) {
+        body.errors = errors;
+    }
+    return res.status(status).json(body);
+}

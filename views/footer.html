@@ -13,7 +13,50 @@
                 </div>
             </div>
         </footer>
+        <!-- Error modal shared by every page, opened from JS with UI.showError (same look as the message page card)-->
+        <div class="modal fade" id="errorModal" tabindex="-1" aria-labelledby="errorModalTitle" aria-describedby="errorModalMessage" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content border-0 shadow-sm text-center p-4">
+                    <div class="modal-body">
+                        <div class="mb-3 text-danger">
+                            <i class="bi bi-exclamation-triangle-fill message-icon" aria-hidden="true"></i>
+                        </div>
+                        <h2 class="modal-title h3 fw-bold mb-3" id="errorModalTitle">Ha ocurrido un error</h2>
+                        <p class="text-muted mb-4" id="errorModalMessage"></p>
+                        <div class="d-grid gap-2 d-sm-flex justify-content-sm-center">
+                            <button type="button" class="btn btn-dark px-4" data-bs-dismiss="modal">
+                                <i class="bi bi-x-lg me-1" aria-hidden="true"></i> Cerrar
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- Confirmation modal shared by every page, opened from JS with UI.confirm (UI.confirm sets the texts, the icon and the confirm button color)-->
+        <div class="modal fade" id="confirmModal" tabindex="-1" aria-labelledby="confirmModalTitle" aria-describedby="confirmModalMessage" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content border-0 shadow-sm text-center p-4">
+                    <div class="modal-body">
+                        <div class="mb-3 text-danger" id="confirmModalIcon">
+                            <i class="bi bi-question-circle-fill message-icon" aria-hidden="true"></i>
+                        </div>
+                        <h2 class="modal-title h3 fw-bold mb-3" id="confirmModalTitle">¿Estás seguro?</h2>
+                        <p class="text-muted mb-4" id="confirmModalMessage"></p>
+                        <div class="d-grid gap-2 d-sm-flex justify-content-sm-center">
+                            <button type="button" class="btn btn-outline-secondary px-4" data-bs-dismiss="modal">
+                                <i class="bi bi-x-lg me-1" aria-hidden="true"></i> Cancelar
+                            </button>
+                            <button type="button" class="btn btn-danger px-4" id="confirmModalButton">
+                                <i class="bi bi-trash me-1" aria-hidden="true"></i> <span>Borrar</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
         <!-- Bootstrap core JS-->
         <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/js/bootstrap.bundle.min.js"></script>
+        <!-- Shared AJAX helpers (window.UI): modals, button spinners and JSON requests. Must load after Bootstrap-->
+        <script src="/js/ui.js"></script>
     </body>
 </html>
