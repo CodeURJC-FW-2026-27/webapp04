@@ -92,20 +92,16 @@ async function getCatalogPage(criteria, page) {
     return { vehicles: vehicles.map(toVehicleView), hasMore: page * PAGE_SIZE < total };
 }
 
-// Main page: vehicle catalog, paginated, searchable by brand or model and filtered by category
+// Main page: vehicle catalog, searchable by brand or model and filtered by category.
+// It shows the first page; the next ones are added with the infinite scroll (public/js/catalog.js and GET /vehicles)
 router.get('/', async (req, res) => {
     const criteria = readCatalogCriteria(req.query);
     const { search, bodyType, yearFrom, yearTo, fuelType, priceMin, priceMax, maxKilometers, site } = criteria;
 
-    const totalPages = Math.max(1, Math.ceil(await countVehicles(criteria) / PAGE_SIZE));
+    const { vehicles, hasMore } = await getCatalogPage(criteria, 1);
 
-    // Page requested in the URL (?page=2). Missing or wrong values go to the nearest valid page
-    let page = Number.parseInt(req.query.page, 10) || 1;
-    page = Math.min(Math.max(page, 1), totalPages);
-
-    const vehicles = await getVehicles(criteria, page);
-
-    // Start of the pagination links, so that changing page keeps the search, category and filters (e.g. "search=golf&")
+    // Search, category and filters as the start of a query string (e.g. "search=golf&"),
+    // so the infinite scroll loads the next pages with the same choices
     const currentUrl = catalogUrl(criteria);
     const filterQuery = currentUrl === '/' ? '' : currentUrl.slice(2) + '&';
 
@@ -131,16 +127,10 @@ router.get('/', async (req, res) => {
     // Source website checkboxes, marking the ones that are checked
     const siteOptions = Object.entries(SITE_LABELS).map(([value, label]) => ({ value, label, checked: site.includes(value) }));
 
-    // One link per page, marking the current one so the view can highlight it
-    const pages = [];
-    for (let number = 1; number <= totalPages; number++) {
-        pages.push({ number, current: number === page });
-    }
-
     res.render('index', {
         pageTitle: 'Catálogo',
         navHome: true, // Marks "Inicio" as the current page in the navbar
-        vehicles: vehicles.map(toVehicleView),
+        vehicles,
         search,
         bodyType,
         yearFrom,
@@ -154,11 +144,7 @@ router.get('/', async (req, res) => {
         categories,
         clearFiltersUrl,
         filterQuery,
-        pages,
-        hasPrevious: page > 1,
-        previousPage: page - 1,
-        hasNext: page < totalPages,
-        nextPage: page + 1
+        hasMore // Whether the infinite scroll has more pages to load
     });
 });
 

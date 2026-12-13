@@ -1,7 +1,7 @@
 import { MongoClient, ObjectId } from 'mongodb'; // Import the MongoClient and ObjectId classes from the mongodb package
 
 export const UPLOADS_FOLDER = './uploads'; // Folder where the vehicle images are stored
-export const PAGE_SIZE = 6; // Number of vehicles shown on each page of the main page
+export const PAGE_SIZE = 6; // Number of vehicles of each page of the catalog (the first one and each one loaded by the infinite scroll)
 
 const MONGODB_URL = process.env.MONGODB_URL || 'mongodb://localhost:27017'; // MongoDB server, can be changed with the MONGODB_URL environment variable
 

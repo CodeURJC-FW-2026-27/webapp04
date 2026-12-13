@@ -111,8 +111,8 @@
                                 <a class="btn btn-primary" href="/vehicle/new"><i class="bi bi-plus-lg me-2" aria-hidden="true"></i>Crear nuevo vehículo</a>
                             </div>
                             <!-- Vehicle grid (1 column on mobile, 2 on tablets, 3 on large screens).
-                                 The data attributes tell public/js/catalog.js which page to load next with the same search and filters-->
-                            <div class="row g-4 row-cols-1 row-cols-md-2 row-cols-xl-3" id="vehicleGrid" data-query="{{filterQuery}}" data-next-page="{{nextPage}}" data-has-more="{{hasNext}}">
+                                 The data attributes tell public/js/catalog.js whether there are more pages to load and with which search and filters-->
+                            <div class="row g-4 row-cols-1 row-cols-md-2 row-cols-xl-3" id="vehicleGrid" data-query="{{filterQuery}}" data-has-more="{{hasMore}}">
                                 <!-- Each vehicle card shows: photo, body type, brand and model, year and fuel, lowest price and number of offers.
                                      stretched-link makes the whole card link to the detail page. The cards are in views/vehicle-cards.html,
                                      which is also used to send the next pages with AJAX-->
@@ -135,31 +135,6 @@
                             </div>
                             <!-- Infinite scroll. With defer it runs once the page is loaded, after ui.js (footer.html)-->
                             <script src="/js/catalog.js" defer></script>
-                            <!-- Pagination: previous page, one link per page (current one highlighted) and next page-->
-                            <nav class="mt-5" aria-label="Páginas del catálogo">
-                                <ul class="pagination justify-content-center">
-                                    {{#hasPrevious}}
-                                    <li class="page-item"><a class="page-link" href="/?{{filterQuery}}page={{previousPage}}">Anterior</a></li>
-                                    {{/hasPrevious}}
-                                    {{^hasPrevious}}
-                                    <li class="page-item disabled"><span class="page-link">Anterior</span></li>
-                                    {{/hasPrevious}}
-                                    {{#pages}}
-                                    {{#current}}
-                                    <li class="page-item active" aria-current="page"><span class="page-link">{{number}}</span></li>
-                                    {{/current}}
-                                    {{^current}}
-                                    <li class="page-item"><a class="page-link" href="/?{{filterQuery}}page={{number}}">{{number}}</a></li>
-                                    {{/current}}
-                                    {{/pages}}
-                                    {{#hasNext}}
-                                    <li class="page-item"><a class="page-link" href="/?{{filterQuery}}page={{nextPage}}">Siguiente</a></li>
-                                    {{/hasNext}}
-                                    {{^hasNext}}
-                                    <li class="page-item disabled"><span class="page-link">Siguiente</span></li>
-                                    {{/hasNext}}
-                                </ul>
-                            </nav>
                         </div>
                     </div>
                     </form>

@@ -14,7 +14,7 @@
 
     // Search, category and filters of the page (e.g. "search=golf&"), so the next pages list the same vehicles
     const query = grid.dataset.query;
-    let nextPage = Number(grid.dataset.nextPage);
+    let nextPage = 2; // The main page already shows the first page
     let hasMore = grid.dataset.hasMore === 'true';
     let loading = false;
 
