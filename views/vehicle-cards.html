@@ -1,0 +1,22 @@
+{{! Cards of the catalog grid, one per vehicle. Used by index.html for the first page and rendered alone to send the next pages with AJAX (infinite scroll)}}
+{{#vehicles}}
+<div class="col">
+    <div class="card vehicle-card h-100 shadow border-0">
+        <img class="card-img-top" src="/vehicle/{{_id}}/image" alt="{{brand}} {{model}}" />
+        <div class="card-body p-4">
+            <div class="badge bg-primary bg-gradient rounded-pill mb-2">{{bodyLabel}}</div>
+            <a class="text-decoration-none link-dark stretched-link" href="/vehicle/{{_id}}"><h2 class="h5 card-title fw-bolder mb-1">{{brand}} {{model}}</h2></a>
+            <p class="card-text text-muted mb-0">{{year}} · {{fuelLabel}}</p>
+        </div>
+        <div class="card-footer p-4 pt-0 bg-transparent border-top-0">
+            <div class="d-flex justify-content-between align-items-end">
+                <div>
+                    <div class="small text-muted">Desde</div>
+                    <div class="h5 fw-bolder price mb-0">{{priceText}} €</div>
+                </div>
+                <div class="small text-muted">{{offersText}}</div>
+            </div>
+        </div>
+    </div>
+</div>
+{{/vehicles}}
