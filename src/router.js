@@ -66,22 +66,36 @@ function readList(value, allowedValues) {
     return [...new Set(values)]; // Without repeated values
 }
 
+// Reads the search, category and sidebar filters of the main page from the URL (e.g. "?search=golf&bodyType=suv").
+// Used by the main page and by the route that loads the next pages with AJAX, so both list the same vehicles
+function readCatalogCriteria(query) {
+    // Text typed in the search box (?search=golf). Anything that is not a single text is ignored
+    const search = typeof query.search === 'string' ? query.search.trim() : '';
+    // Category chosen with the buttons (?bodyType=suv). Unknown body types are ignored
+    const bodyType = typeof query.bodyType === 'string' && Object.hasOwn(BODY_LABELS, query.bodyType) ? query.bodyType : '';
+    // Sidebar filters
+    const yearFrom = readNumber(query.yearFrom);
+    const yearTo = readNumber(query.yearTo);
+    const fuelType = readList(query.fuelType, Object.keys(FUEL_LABELS));
+    const priceMin = readNumber(query.priceMin);
+    const priceMax = readNumber(query.priceMax);
+    const kilometers = readNumber(query.maxKilometers);
+    const maxKilometers = KILOMETER_LIMITS.includes(kilometers) ? kilometers : null; // Only the limits of the list
+    const site = readList(query.site, Object.keys(SITE_LABELS));
+    return { search, bodyType, yearFrom, yearTo, fuelType, priceMin, priceMax, maxKilometers, site };
+}
+
+// Gets the vehicles of one page of the catalog (ready for the views) and whether there are more pages after it.
+// A page after the last one has no vehicles
+async function getCatalogPage(criteria, page) {
+    const [total, vehicles] = await Promise.all([countVehicles(criteria), getVehicles(criteria, page)]);
+    return { vehicles: vehicles.map(toVehicleView), hasMore: page * PAGE_SIZE < total };
+}
+
 // Main page: vehicle catalog, paginated, searchable by brand or model and filtered by category
 router.get('/', async (req, res) => {
-    // Text typed in the search box (?search=golf). Anything that is not a single text is ignored
-    const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
-    // Category chosen with the buttons (?bodyType=suv). Unknown body types are ignored
-    const bodyType = typeof req.query.bodyType === 'string' && Object.hasOwn(BODY_LABELS, req.query.bodyType) ? req.query.bodyType : '';
-    // Sidebar filters
-    const yearFrom = readNumber(req.query.yearFrom);
-    const yearTo = readNumber(req.query.yearTo);
-    const fuelType = readList(req.query.fuelType, Object.keys(FUEL_LABELS));
-    const priceMin = readNumber(req.query.priceMin);
-    const priceMax = readNumber(req.query.priceMax);
-    const kilometers = readNumber(req.query.maxKilometers);
-    const maxKilometers = KILOMETER_LIMITS.includes(kilometers) ? kilometers : null; // Only the limits of the list
-    const site = readList(req.query.site, Object.keys(SITE_LABELS));
-    const criteria = { search, bodyType, yearFrom, yearTo, fuelType, priceMin, priceMax, maxKilometers, site };
+    const criteria = readCatalogCriteria(req.query);
+    const { search, bodyType, yearFrom, yearTo, fuelType, priceMin, priceMax, maxKilometers, site } = criteria;
 
     const totalPages = Math.max(1, Math.ceil(await countVehicles(criteria) / PAGE_SIZE));
 
@@ -145,6 +159,24 @@ router.get('/', async (req, res) => {
         previousPage: page - 1,
         hasNext: page < totalPages,
         nextPage: page + 1
+    });
+});
+
+// Next page of the catalog for the infinite scroll (AJAX), with the same search, category and filters as the main page
+// (e.g. "/vehicles?page=2&search=golf"). It answers { html, hasMore }: the cards of views/vehicle-cards.html and
+// whether there are more pages to load
+router.get('/vehicles', async (req, res) => {
+    const criteria = readCatalogCriteria(req.query);
+    const page = Math.max(Number.parseInt(req.query.page, 10) || 1, 1); // Missing or wrong values load the first page
+
+    const { vehicles, hasMore } = await getCatalogPage(criteria, page);
+
+    // The cards are rendered with the same partial view as the main page, so their HTML is not repeated
+    res.render('vehicle-cards', { vehicles }, (error, html) => {
+        if (error) {
+            return sendJsonError(res, 500, 'No se han podido cargar más vehículos.');
+        }
+        res.json({ html, hasMore });
     });
 });
 
