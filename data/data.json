@@ -134,5 +134,137 @@
             { "site": "wallapop", "price": 27200, "kilometers": 35000, "seller": "Particular", "url": "https://es.wallapop.com/", "date": "2026-10-04" },
             { "site": "milanuncios", "price": 28100, "kilometers": 22000, "seller": "Madrid Motor Ocasión", "url": "https://www.milanuncios.com/", "date": "2026-10-10" }
         ]
+    },
+    {
+        "brand": "Kia",
+        "model": "Sportage",
+        "year": 2022,
+        "lowestPrice": 27900,
+        "fuelType": "hybrid",
+        "bodyType": "suv",
+        "description": "SUV híbrido de última generación con un diseño atrevido, gran pantalla curva y mucho espacio interior. Etiqueta ECO.",
+        "imageFilename": "kiasportage.jpg",
+        "offers": [
+            { "site": "autoscout24", "price": 27900, "kilometers": 32000, "seller": "Kia Ocasión Alcobendas", "url": "https://www.autoscout24.es/", "date": "2026-11-04" },
+            { "site": "cochesnet", "price": 28600, "kilometers": 25000, "seller": "Madrid Motor Ocasión", "url": "https://www.coches.net/", "date": "2026-11-12" },
+            { "site": "wallapop", "price": 29900, "kilometers": 18000, "seller": "Particular", "url": "https://es.wallapop.com/", "date": "2026-11-20" }
+        ]
+    },
+    {
+        "brand": "Volvo",
+        "model": "XC40",
+        "year": 2023,
+        "lowestPrice": 33500,
+        "fuelType": "hybrid",
+        "bodyType": "suv",
+        "description": "SUV compacto premium de origen sueco, muy seguro y con un interior minimalista de gran calidad. Versión híbrida con etiqueta ECO.",
+        "imageFilename": "volvoxc40.jpg",
+        "offers": [
+            { "site": "cochesnet", "price": 33500, "kilometers": 21000, "seller": "Volvo Selekt Madrid", "url": "https://www.coches.net/", "date": "2026-11-02" },
+            { "site": "milanuncios", "price": 34900, "kilometers": 15000, "seller": "Particular", "url": "https://www.milanuncios.com/", "date": "2026-11-18" }
+        ]
+    },
+    {
+        "brand": "Renault",
+        "model": "Clio",
+        "year": 2018,
+        "lowestPrice": 10400,
+        "fuelType": "gasoline",
+        "bodyType": "compact",
+        "description": "Utilitario francés cómodo y bien equipado, con navegador de serie y un consumo muy contenido. Ideal como primer coche.",
+        "imageFilename": "renaultclio.jpg",
+        "offers": [
+            { "site": "wallapop", "price": 10400, "kilometers": 89000, "seller": "Particular", "url": "https://es.wallapop.com/", "date": "2026-10-28" },
+            { "site": "milanuncios", "price": 10900, "kilometers": 76000, "seller": "Automóviles Gómez", "url": "https://www.milanuncios.com/", "date": "2026-11-06" },
+            { "site": "autoscout24", "price": 11600, "kilometers": 64000, "seller": "Renault Ocasión Getafe", "url": "https://www.autoscout24.es/", "date": "2026-11-15" }
+        ]
+    },
+    {
+        "brand": "Toyota",
+        "model": "Corolla",
+        "year": 2021,
+        "lowestPrice": 21900,
+        "fuelType": "hybrid",
+        "bodyType": "compact",
+        "description": "Compacto híbrido con acabado deportivo GR Sport, fiable y muy eficiente en ciudad. Etiqueta ECO y bajo coste de mantenimiento.",
+        "imageFilename": "toyotacorolla.jpg",
+        "offers": [
+            { "site": "cochesnet", "price": 21900, "kilometers": 48000, "seller": "Toyota Ocasión Getafe", "url": "https://www.coches.net/", "date": "2026-10-30" },
+            { "site": "autoscout24", "price": 22800, "kilometers": 39000, "seller": "Madrid Motor Ocasión", "url": "https://www.autoscout24.es/", "date": "2026-11-10" },
+            { "site": "wallapop", "price": 23500, "kilometers": 31000, "seller": "Particular", "url": "https://es.wallapop.com/", "date": "2026-11-22" }
+        ]
+    },
+    {
+        "brand": "Nissan",
+        "model": "Leaf",
+        "year": 2022,
+        "lowestPrice": 18500,
+        "fuelType": "electric",
+        "bodyType": "compact",
+        "description": "Compacto 100 % eléctrico, silencioso y muy práctico para el día a día. Autonomía suficiente para la ciudad y etiqueta CERO.",
+        "imageFilename": "nissanleaf.jpg",
+        "offers": [
+            { "site": "wallapop", "price": 18500, "kilometers": 29000, "seller": "Particular", "url": "https://es.wallapop.com/", "date": "2026-11-01" },
+            { "site": "cochesnet", "price": 19900, "kilometers": 22000, "seller": "EV Market Barcelona", "url": "https://www.coches.net/", "date": "2026-11-14" }
+        ]
+    },
+    {
+        "brand": "Mercedes",
+        "model": "Clase C",
+        "year": 2019,
+        "lowestPrice": 25900,
+        "fuelType": "diesel",
+        "bodyType": "sedan",
+        "description": "Berlina familiar de lujo con acabado AMG Line, motor diésel eficiente y un maletero enorme para viajar con toda la familia.",
+        "imageFilename": "mercedesclasec.jpg",
+        "offers": [
+            { "site": "autoscout24", "price": 25900, "kilometers": 98000, "seller": "Premium Cars Valencia", "url": "https://www.autoscout24.es/", "date": "2026-10-26" },
+            { "site": "cochesnet", "price": 26900, "kilometers": 87000, "seller": "Mercedes Certified Madrid", "url": "https://www.coches.net/", "date": "2026-11-08" },
+            { "site": "milanuncios", "price": 27500, "kilometers": 79000, "seller": "Particular", "url": "https://www.milanuncios.com/", "date": "2026-11-19" },
+            { "site": "wallapop", "price": 28400, "kilometers": 70000, "seller": "Particular", "url": "https://es.wallapop.com/", "date": "2026-11-27" }
+        ]
+    },
+    {
+        "brand": "Skoda",
+        "model": "Octavia",
+        "year": 2016,
+        "lowestPrice": 14900,
+        "fuelType": "diesel",
+        "bodyType": "sedan",
+        "description": "Familiar robusto con tracción total y altura elevada en versión Scout. Muy espacioso, con motor diésel y bajo consumo.",
+        "imageFilename": "skodaoctavia.jpg",
+        "offers": [
+            { "site": "milanuncios", "price": 14900, "kilometers": 128000, "seller": "Particular", "url": "https://www.milanuncios.com/", "date": "2026-10-29" },
+            { "site": "autoscout24", "price": 15800, "kilometers": 112000, "seller": "Automóviles Gómez", "url": "https://www.autoscout24.es/", "date": "2026-11-11" }
+        ]
+    },
+    {
+        "brand": "BMW",
+        "model": "Serie 4",
+        "year": 2017,
+        "lowestPrice": 24900,
+        "fuelType": "gasoline",
+        "bodyType": "coupe",
+        "description": "Coupé deportivo de dos puertas con paquete M, motor de gasolina muy suave y un comportamiento dinámico excelente.",
+        "imageFilename": "bmwserie4.jpg",
+        "offers": [
+            { "site": "cochesnet", "price": 24900, "kilometers": 76000, "seller": "BMW Selección Madrid", "url": "https://www.coches.net/", "date": "2026-11-03" },
+            { "site": "autoscout24", "price": 26200, "kilometers": 61000, "seller": "Classic & Sport Málaga", "url": "https://www.autoscout24.es/", "date": "2026-11-16" },
+            { "site": "wallapop", "price": 27400, "kilometers": 52000, "seller": "Particular", "url": "https://es.wallapop.com/", "date": "2026-11-25" }
+        ]
+    },
+    {
+        "brand": "Audi",
+        "model": "A5",
+        "year": 2015,
+        "lowestPrice": 17900,
+        "fuelType": "diesel",
+        "bodyType": "coupe",
+        "description": "Coupé de cinco puertas en versión Sportback con acabado S line, motor diésel y un diseño elegante que sigue siendo actual.",
+        "imageFilename": "audia5.jpg",
+        "offers": [
+            { "site": "wallapop", "price": 17900, "kilometers": 132000, "seller": "Particular", "url": "https://es.wallapop.com/", "date": "2026-10-31" },
+            { "site": "cochesnet", "price": 18900, "kilometers": 118000, "seller": "Audi Approved Sevilla", "url": "https://www.coches.net/", "date": "2026-11-13" }
+        ]
     }
 ]
