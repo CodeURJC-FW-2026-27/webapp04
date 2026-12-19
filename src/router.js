@@ -389,7 +389,7 @@ router.get('/vehicle/:id', async (req, res) => {
 
     const formattedOffers = (vehicle.offers || []).map(offer => ({
         ...offer,
-        vehicleId: vehicle._id,
+        vehicleId: vehicle._id.toString(),
         // Always set, so that Mustache does not use the vehicle image when the offer has no image
         imageFilename: offer.imageFilename || null,
         siteLabel: SITE_LABELS[offer.site] || offer.site,
