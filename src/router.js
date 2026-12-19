@@ -562,7 +562,7 @@ router.post('/vehicle/:id/offers', upload.single('image'), async (req, res) => {
 // Delete secondary entity (Offer) via AJAX
 router.post('/vehicle/:id/offers/:offerId/delete', async (req, res) => {
     const vehicle = await getVehicle(req.params.id);
-    if (!vehicle) {º
+    if (!vehicle) {
         return sendJsonError(res, 404, 'El vehículo solicitado no existe.');
     }
 
