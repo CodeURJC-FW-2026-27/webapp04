@@ -77,7 +77,17 @@
                         </div>
 
                         {{#offers}}
-                        <div class="col-lg-4 col-md-6 mb-4 offer-item" data-offer-id="{{_id}}">
+                        <div class="col-lg-4 col-md-6 mb-4 offer-item"
+                        data-offer-id="{{_id}}"
+                        data-vehicle-id="{{vehicleId}}"
+                        data-site="{{site}}"
+                        data-site-label="{{siteLabel}}"
+                        data-price="{{price}}"
+                        data-kilometers="{{kilometers}}"
+                        data-seller="{{seller}}"
+                        data-url="{{url}}"
+                        data-date="{{date}}"
+                        data-image-filename="{{imageFilename}}">
                             <div class="card offer-card h-100 shadow-sm border-0">
                                 {{#imageFilename}}
                                 <img src="/vehicle/{{vehicleId}}/offers/{{_id}}/image" class="card-img-top" alt="Oferta en {{siteLabel}}" style="height: 180px; object-fit: cover;" />
@@ -98,9 +108,9 @@
                                 <div class="card-footer bg-white border-0 pb-3 d-flex justify-content-between align-items-center">
                                     <a href="{{url}}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary">Ver anuncio</a>
                                     <div class="d-flex gap-1">
-                                        <a href="/vehicle/{{vehicleId}}/offers/{{_id}}/edit" class="btn btn-sm btn-outline-secondary" title="Editar oferta">
+                                        <button type="button" class="btn btn-sm btn-outline-secondary edit-offer-btn" title="Editar oferta">
                                             <i class="bi bi-pencil"></i>
-                                        </a>
+                                        </button>
                                         <form action="/vehicle/{{vehicleId}}/offers/{{_id}}/delete" method="post" class="m-0 delete-offer-form">
                                             <button type="submit" class="btn btn-sm btn-outline-danger" title="Borrar oferta">
                                                 <i class="bi bi-trash"></i>

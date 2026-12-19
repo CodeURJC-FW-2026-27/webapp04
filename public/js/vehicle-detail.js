@@ -52,11 +52,21 @@
 
     function renderOfferCardHtml(offer) {
         const imageHtml = offer.imageFilename
-            ? `<img src="/vehicle/${escapeHtml(offer.vehicleId)}/offers/${escapeHtml(offer._id)}/image" class="card-img-top" alt="Oferta en ${escapeHtml(offer.siteLabel)}" style="height: 180px; object-fit: cover;" />`
+            ? `<img src="/vehicle/${escapeHtml(offer.vehicleId)}/offers/${escapeHtml(offer._id)}/image?v=${Date.now()}" class="card-img-top" alt="Oferta en ${escapeHtml(offer.siteLabel)}" style="height: 180px; object-fit: cover;" />`
             : '';
 
         return `
-            <div class="col-lg-4 col-md-6 mb-4 offer-item" data-offer-id="${escapeHtml(offer._id)}">
+            <div class="col-lg-4 col-md-6 mb-4 offer-item"
+                 data-offer-id="${escapeHtml(offer._id)}"
+                 data-vehicle-id="${escapeHtml(offer.vehicleId)}"
+                 data-site="${escapeHtml(offer.site)}"
+                 data-site-label="${escapeHtml(offer.siteLabel)}"
+                 data-price="${escapeHtml(offer.price)}"
+                 data-kilometers="${escapeHtml(offer.kilometers)}"
+                 data-seller="${escapeHtml(offer.seller)}"
+                 data-url="${escapeHtml(offer.url)}"
+                 data-date="${escapeHtml(offer.date)}"
+                 data-image-filename="${escapeHtml(offer.imageFilename || '')}">
                 <div class="card offer-card h-100 shadow-sm border-0">
                     ${imageHtml}
                     <div class="card-header bg-white border-0 pt-3">
@@ -75,9 +85,9 @@
                     <div class="card-footer bg-white border-0 pb-3 d-flex justify-content-between align-items-center">
                         <a href="${escapeHtml(offer.url)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary">Ver anuncio</a>
                         <div class="d-flex gap-1">
-                            <a href="/vehicle/${escapeHtml(offer.vehicleId)}/offers/${escapeHtml(offer._id)}/edit" class="btn btn-sm btn-outline-secondary" title="Editar oferta">
+                            <button type="button" class="btn btn-sm btn-outline-secondary edit-offer-btn" title="Editar oferta">
                                 <i class="bi bi-pencil"></i>
-                            </a>
+                            </button>
                             <form action="/vehicle/${escapeHtml(offer.vehicleId)}/offers/${escapeHtml(offer._id)}/delete" method="post" class="m-0 delete-offer-form">
                                 <button type="submit" class="btn btn-sm btn-outline-danger" title="Borrar oferta">
                                     <i class="bi bi-trash"></i>
@@ -89,6 +99,7 @@
             </div>
         `;
     }
+
 
     function validateOfferForm(form) {
         let valid = true;
@@ -234,6 +245,157 @@
                         </div>
                     </div>
                 `);
+            }
+        });
+    }
+
+    // --- Edit Offer in-place (inline form inside the card) ---
+    function renderEditOfferFormHtml(offer) {
+        const siteOptions = [
+            { value: 'cochesnet', label: 'Coches.net' },
+            { value: 'wallapop', label: 'Wallapop' },
+            { value: 'milanuncios', label: 'Milanuncios' },
+            { value: 'autoscout24', label: 'AutoScout24' }
+        ].map((opt) =>
+            `<option value="${opt.value}"${opt.value === offer.site ? ' selected' : ''}>${opt.label}</option>`
+        ).join('');
+
+        return `
+            <div class="card offer-card h-100 shadow-sm border border-primary">
+                <div class="card-header bg-light border-0 pt-3 d-flex justify-content-between align-items-center">
+                    <span class="fw-bold small text-primary"><i class="bi bi-pencil-square me-1"></i> Editando oferta</span>
+                </div>
+                <form class="card-body edit-offer-form" action="/vehicle/${escapeHtml(offer.vehicleId)}/offers/${escapeHtml(offer._id)}/edit" method="post" enctype="multipart/form-data" novalidate>
+                    <div class="mb-2">
+                        <label class="form-label form-label-sm mb-1">Portal</label>
+                        <select class="form-select form-select-sm" name="site" required>
+                            ${siteOptions}
+                        </select>
+                        <div class="invalid-feedback">Selecciona una página de origen.</div>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-6">
+                            <label class="form-label form-label-sm mb-1">Precio (€)</label>
+                            <input class="form-control form-control-sm" name="price" type="number" min="1" max="1000000" step="1" value="${escapeHtml(offer.price)}" required />
+                            <div class="invalid-feedback">Entre 1 y 1.000.000 €.</div>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label form-label-sm mb-1">Km</label>
+                            <input class="form-control form-control-sm" name="kilometers" type="number" min="0" max="2000000" step="1" value="${escapeHtml(offer.kilometers)}" required />
+                            <div class="invalid-feedback">Entre 0 y 2.000.000.</div>
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label form-label-sm mb-1">Vendedor</label>
+                        <input class="form-control form-control-sm" name="seller" type="text" minlength="2" maxlength="80" value="${escapeHtml(offer.seller)}" required />
+                        <div class="invalid-feedback">Entre 2 y 80 caracteres.</div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label form-label-sm mb-1">Enlace</label>
+                        <input class="form-control form-control-sm" name="url" type="url" pattern="https?://.+" value="${escapeHtml(offer.url)}" required />
+                        <div class="invalid-feedback">Debe empezar por http:// o https://.</div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label form-label-sm mb-1">Fecha</label>
+                        <input class="form-control form-control-sm" name="date" type="date" value="${escapeHtml(offer.date)}" required />
+                        <div class="invalid-feedback">Selecciona una fecha válida.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label form-label-sm mb-1">Nueva imagen (opcional)</label>
+                        <input class="form-control form-control-sm" name="image" type="file" accept="image/jpeg,image/png,image/webp,image/gif" />
+                        <div class="invalid-feedback">Solo JPG, PNG, WEBP o GIF.</div>
+                    </div>
+                    <div class="d-flex justify-content-end gap-2">
+                        <button type="button" class="btn btn-sm btn-outline-secondary cancel-edit-offer-btn">Cancelar</button>
+                        <button type="submit" class="btn btn-sm btn-primary save-edit-offer-btn">Guardar</button>
+                    </div>
+                </form>
+            </div>
+        `;
+    }
+
+    if (offersList) {
+        // Open inline edit form or cancel editing
+        offersList.addEventListener('click', (event) => {
+            const editBtn = event.target.closest('.edit-offer-btn');
+            if (editBtn) {
+                const offerItem = editBtn.closest('.offer-item');
+                if (!offerItem) return;
+
+                // Store original card HTML so "Cancelar" restores it instantly
+                offerItem.dataset.originalHtml = offerItem.innerHTML;
+
+                const d = offerItem.dataset;
+                offerItem.innerHTML = renderEditOfferFormHtml({
+                    _id: d.offerId,
+                    vehicleId: d.vehicleId,
+                    site: d.site,
+                    price: d.price,
+                    kilometers: d.kilometers,
+                    seller: d.seller,
+                    url: d.url,
+                    date: d.date
+                });
+                return;
+            }
+
+            const cancelBtn = event.target.closest('.cancel-edit-offer-btn');
+            if (cancelBtn) {
+                const offerItem = cancelBtn.closest('.offer-item');
+                if (offerItem && offerItem.dataset.originalHtml) {
+                    offerItem.innerHTML = offerItem.dataset.originalHtml;
+                    delete offerItem.dataset.originalHtml;
+                }
+            }
+        });
+
+        // Submit inline edit form via AJAX
+        offersList.addEventListener('submit', async (event) => {
+            const form = event.target.closest('.edit-offer-form');
+            if (!form) {
+                return;
+            }
+
+            event.preventDefault();
+
+            if (!validateOfferForm(form)) {
+                return;
+            }
+
+            const offerItem = form.closest('.offer-item');
+            const vehicleId = offerItem.dataset.vehicleId;
+            const offerId = offerItem.dataset.offerId;
+            const site = form.site.value;
+            const seller = form.seller.value.trim();
+            const price = form.price.value;
+
+            try {
+                const isDuplicate = await checkDuplicateOffer(vehicleId, site, seller, price, offerId);
+                if (isDuplicate) {
+                    UI.showError('Ya existe otra oferta idéntica (mismo portal, vendedor y precio) para este vehículo.');
+                    return;
+                }
+            } catch (error) {
+                UI.handleError(error);
+                return;
+            }
+
+            const saveBtn = form.querySelector('.save-edit-offer-btn');
+            const formData = new FormData(form);
+            const data = await UI.request(saveBtn, form.action, {
+                method: 'POST',
+                body: formData,
+                loadingText: 'Guardando...'
+            });
+
+            if (!data || !data.offer) {
+                return;
+            }
+
+            offerItem.outerHTML = renderOfferCardHtml(data.offer);
+
+            if (lowestPriceEl && data.lowestPriceText) {
+                lowestPriceEl.textContent = `${data.lowestPriceText} €`;
             }
         });
     }

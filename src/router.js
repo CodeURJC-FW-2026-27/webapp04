@@ -550,37 +550,16 @@ router.post('/vehicle/:id/offers/:offerId/delete', async (req, res) => {
 });
 
 
-// Show edit form for a specific offer
-router.get('/vehicle/:id/offers/:offerId/edit', async (req, res) => {
-    const vehicle = await getVehicle(req.params.id);
-    if (!vehicle) {
-        return renderError(res, 404, 'El vehículo solicitado no existe.', '/', 'Volver al catálogo');
-    }
-
-    const offer = findOffer(vehicle, req.params.offerId);
-    if (!offer) {
-        return renderError(res, 404, 'La oferta que intentas editar no existe.', `/vehicle/${req.params.id}`, 'Volver al vehículo');
-    }
-
-    res.render('edit-offer', {
-        pageTitle: 'Editar oferta',
-        vehicleId: vehicle._id,
-        vehicleName: `${vehicle.brand} ${vehicle.model}`,
-        offer,
-        siteOptions: formOptions(SITE_LABELS, offer.site)
-    });
-});
-
-// Process edit form for a specific offer
+// Process in-place edit for a specific offer (AJAX)
 router.post('/vehicle/:id/offers/:offerId/edit', upload.single('image'), async (req, res) => {
     const vehicle = await getVehicle(req.params.id);
     if (!vehicle) {
-        return renderError(res, 404, 'El vehículo solicitado no existe.', '/', 'Volver al catálogo');
+        return sendJsonError(res, 404, 'El vehículo solicitado no existe.');
     }
 
     const existingOffer = findOffer(vehicle, req.params.offerId);
     if (!existingOffer) {
-        return renderError(res, 404, 'La oferta que intentas modificar no existe.', `/vehicle/${req.params.id}`, 'Volver al vehículo');
+        return sendJsonError(res, 404, 'La oferta que intentas modificar no existe.');
     }
 
     const errors = validateOfferData(req.body, vehicle.offers || [], req.params.offerId);
@@ -588,17 +567,34 @@ router.post('/vehicle/:id/offers/:offerId/edit', upload.single('image'), async (
         errors.push(IMAGE_FORMAT_ERROR);
     }
     if (errors.length > 0) {
-        return renderError(res, 400, errors.join(' '), `/vehicle/${req.params.id}/offers/${req.params.offerId}/edit`, 'Volver al formulario de edición');
+        return sendJsonError(res, 400, errors.join(' '));
     }
 
     // Keep previous image if no new file is uploaded
     const updatedFields = buildOfferData(req.body, req.file ? req.file.filename : (existingOffer.imageFilename || null));
-
     await updateOfferInVehicle(req.params.id, req.params.offerId, updatedFields);
 
-    renderConfirmation(res, '¡Oferta actualizada!',
-        'Los cambios en la oferta se han guardado correctamente.',
-        [messageButton(`/vehicle/${req.params.id}`, 'Volver al detalle del vehículo')]);
+    // Reload vehicle to get the updated offer and recalculated lowestPrice
+    const updatedVehicle = await getVehicle(req.params.id);
+    const updatedOffer = findOffer(updatedVehicle, req.params.offerId);
+
+    res.json({
+        offer: {
+            _id: updatedOffer._id.toString(),
+            vehicleId: req.params.id,
+            site: updatedOffer.site,
+            siteLabel: SITE_LABELS[updatedOffer.site] || updatedOffer.site,
+            price: updatedOffer.price,
+            priceText: Number(updatedOffer.price).toLocaleString('es-ES'),
+            kilometers: updatedOffer.kilometers,
+            kmText: Number(updatedOffer.kilometers).toLocaleString('es-ES'),
+            seller: updatedOffer.seller,
+            url: updatedOffer.url,
+            date: updatedOffer.date,
+            imageFilename: updatedOffer.imageFilename || null
+        },
+        lowestPriceText: Number(updatedVehicle.lowestPrice).toLocaleString('es-ES')
+    });
 });
 
 
