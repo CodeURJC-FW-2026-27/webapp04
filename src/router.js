@@ -186,9 +186,9 @@ router.get('/vehicle/new', (req, res) => {
     });
 });
 
-// Checks the data sent in the vehicle form and returns the list of errors (empty if everything is right).
-// It is shared by the routes that create and edit a vehicle: when editing, editedVehicleId stops the
-// vehicle from being reported as a duplicate of itself
+// Checks the data sent in the vehicle form and returns an object with the error message for each
+// invalid field (empty if everything is right). It is shared by the routes that create and edit a
+// vehicle: when editing, editedVehicleId stops the vehicle from being reported as a duplicate of itself
 async function validateVehicleData(body, editedVehicleId = null) {
     const { brand, model, year, lowestPrice, fuelType, bodyType, description } = body;
     const errors = {};
@@ -260,7 +260,7 @@ function renderError(res, status, message, redirectUrl, buttonText) {
 }
 
 // Processes the vehicle form, both to create a vehicle (/vehicle/new) and to edit one (/vehicle/:id/edit),
-// so the same code validates and saves the data in both cases
+// validating the data, updating or deleting the image file on disk, and replying with JSON for AJAX requests
 async function saveVehicleForm(req, res) {
     const vehicleId = req.params.id;
     const isAjax = req.get('X-Requested-With') === 'XMLHttpRequest';
