@@ -1,7 +1,9 @@
 {{> header}}
         <main>
+            <!-- Main page content -->
             <section class="py-5">
                 <div class="container px-5 my-5">
+                    <!-- Dynamic page header depending on whether we are creating or editing -->
                     <div class="text-center mb-5">
                         {{#editing}}
                         <h1 class="fw-bolder">Editar vehículo</h1>
@@ -13,40 +15,43 @@
                         {{/editing}}
                     </div>
 
+                    <!-- Vehicle form container (same layout as the offer form on the detail page) -->
                     <div class="row gx-5 justify-content-center">
                         <div class="col-lg-8">
                             <div class="bg-light rounded-3 p-4 p-md-5">
+                                <!-- novalidate disables native browser popups so Bootstrap feedback messages are shown instead -->
+                                <!-- data-vehicle-id is used by JS to exclude the current vehicle during duplicate checks when editing -->
                                 <form id="vehicleForm" method="post" enctype="multipart/form-data" action="{{formAction}}" {{#editing}}data-vehicle-id="{{vehicleId}}"{{/editing}} novalidate>
                                     <div class="row g-3">
-                                        <!-- Marca -->
+                                        <!-- Brand (must start with a capital letter) -->
                                         <div class="col-md-6">
                                             <label class="form-label" for="brand">Marca</label>
                                             <input class="form-control" id="brand" name="brand" type="text" placeholder="Ej. Audi" required pattern="[A-ZÁÉÍÓÚÑ].*" value="{{brand}}" />
                                             <div class="invalid-feedback">La marca es obligatoria y debe comenzar por mayúscula.</div>
                                         </div>
 
-                                        <!-- Modelo -->
+                                        <!-- Model (must start with a capital letter) -->
                                         <div class="col-md-6">
                                             <label class="form-label" for="model">Modelo</label>
                                             <input class="form-control" id="model" name="model" type="text" placeholder="Ej. A3" required pattern="[A-ZÁÉÍÓÚÑ].*" value="{{model}}" />
                                             <div class="invalid-feedback">El modelo es obligatorio y debe comenzar por mayúscula.</div>
                                         </div>
 
-                                        <!-- Año -->
+                                        <!-- Model year (integer between 1900 and 2026) -->
                                         <div class="col-md-6">
                                             <label class="form-label" for="year">Año</label>
                                             <input class="form-control" id="year" name="year" type="number" placeholder="Ej. 2020" required min="1900" max="2026" step="1" value="{{year}}" />
                                             <div class="invalid-feedback">Introduce un año entero entre 1900 y 2026.</div>
                                         </div>
 
-                                        <!-- Precio más bajo -->
+                                        <!-- Lowest price among its offers (must be greater than 0) -->
                                         <div class="col-md-6">
                                             <label class="form-label" for="lowestPrice">Precio más bajo (€)</label>
                                             <input class="form-control" id="lowestPrice" name="lowestPrice" type="number" placeholder="Ej. 20000" required min="1" value="{{lowestPrice}}" />
                                             <div class="invalid-feedback">El precio debe ser un número mayor que 0.</div>
                                         </div>
 
-                                        <!-- Combustible -->
+                                        <!-- Fuel type (current value is preselected when editing) -->
                                         <div class="col-md-6">
                                             <label class="form-label" for="fuelType">Combustible</label>
                                             <select class="form-select" id="fuelType" name="fuelType" required>
@@ -58,7 +63,7 @@
                                             <div class="invalid-feedback">Selecciona un tipo de combustible.</div>
                                         </div>
 
-                                        <!-- Carrocería -->
+                                        <!-- Body type (current value is preselected when editing) -->
                                         <div class="col-md-6">
                                             <label class="form-label" for="bodyType">Carrocería</label>
                                             <select class="form-select" id="bodyType" name="bodyType" required>
@@ -70,26 +75,30 @@
                                             <div class="invalid-feedback">Selecciona un tipo de carrocería.</div>
                                         </div>
 
-                                        <!-- Descripción -->
+                                        <!-- Description (10 to 300 characters) -->
                                         <div class="col-12">
                                             <label class="form-label" for="description">Descripción</label>
                                             <textarea class="form-control" id="description" name="description" rows="2" placeholder="Ej. Vehículo deportivo en excelente estado" required minlength="10" maxlength="300">{{description}}</textarea>
                                             <div class="invalid-feedback">La descripción debe tener entre 10 y 300 caracteres.</div>
                                         </div>
 
-                                        <!-- Imagen (Drag & Drop + Previsualización + Botón quitar) -->
+                                        <!-- Image upload: Drag & Drop zone, live preview and remove button -->
                                         <div class="col-12">
                                             <label class="form-label" for="image">Imagen del vehículo</label>
+                                            <!-- Hidden flag sent to the server to delete the existing file when editing -->
                                             <input type="hidden" id="removeImage" name="removeImage" value="false" />
 
+                                            <!-- Clickable drag & drop area wrapping the hidden file input -->
                                             <div id="dropZone" class="border border-2 rounded-3 p-4 text-center bg-white" style="border-style: dashed !important; cursor: pointer;">
                                                 <i class="bi bi-cloud-arrow-up fs-2 text-muted"></i>
                                                 <p class="mb-1 text-muted">Arrastra y suelta una imagen aquí, o haz clic para seleccionarla</p>
                                                 <small class="text-muted">JPG, PNG, WEBP o GIF</small>
                                                 <input class="d-none" id="image" name="image" type="file" accept="image/jpeg,image/png,image/webp,image/gif" />
                                             </div>
+                                            <!-- Error message shown when an unsupported file format is dropped or selected -->
                                             <div id="imageError" class="invalid-feedback d-block d-none">La imagen debe estar en formato JPG, PNG, WEBP o GIF.</div>
 
+                                            <!-- Live preview container (visible on load only when editing a vehicle with an image) -->
                                             <div id="imagePreviewContainer" class="mt-3 {{^editing}}d-none{{/editing}}{{#editing}}{{^imageFilename}}d-none{{/imageFilename}}{{/editing}}">
                                                 <div class="d-flex align-items-center gap-3">
                                                     <img id="imagePreview"
@@ -104,7 +113,7 @@
                                             </div>
                                         </div>
 
-                                        <!-- Botones -->
+                                        <!-- Form actions: cancel navigation and submit button with AJAX loading spinner -->
                                         <div class="col-12 d-flex justify-content-end gap-2 mt-4">
                                             <a class="btn btn-outline-secondary px-4" href="{{cancelUrl}}">Cancelar</a>
                                             <button id="submitVehicleBtn" class="btn btn-primary px-4" type="submit">
@@ -121,4 +130,5 @@
             </section>
         </main>
 {{> footer}}
+<!-- Client-side validation, AJAX submission and image handling for the vehicle form -->
 <script src="/js/vehicle-form.js"></script>
