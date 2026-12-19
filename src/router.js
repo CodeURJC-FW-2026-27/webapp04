@@ -371,19 +371,18 @@ router.get('/vehicle/:id', async (req, res) => {
     });
 });
 
-// Delete main vehicle
+// Delete main vehicle (AJAX: responds with JSON { redirect } or { error })
 router.post('/vehicle/:id/delete', async (req, res) => {
     const vehicle = await getVehicle(req.params.id);
     if (!vehicle) {
-        return renderError(res, 404, 'No se pudo encontrar el vehículo que intentas borrar.', '/', 'Volver al catálogo');
+        return sendJsonError(res, 404, 'No se pudo encontrar el vehículo que intentas borrar.');
     }
 
     await deleteVehicle(req.params.id);
 
-    renderConfirmation(res, '¡Vehículo eliminado!',
-        `El vehículo ${vehicle.brand} ${vehicle.model} ha sido eliminado correctamente.`,
-        [messageButton('/', 'Volver a la página principal')]);
+    res.json({ redirect: '/' });
 });
+
 
 // Server-side validation helper for secondary entity (offers)
 function validateOfferData(body, existingOffers = [], currentOfferId = null) {

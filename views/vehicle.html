@@ -13,8 +13,8 @@
                             <a href="/vehicle/{{_id}}/edit" class="btn btn-outline-secondary">
                                 <i class="bi bi-pencil me-1"></i> Editar
                             </a>
-                            <form action="/vehicle/{{_id}}/delete" method="post" class="m-0">
-                                <button type="submit" class="btn btn-outline-danger">
+                            <form id="deleteVehicleForm" action="/vehicle/{{_id}}/delete" method="post" class="m-0" data-vehicle-name="{{brand}} {{model}}">
+                                <button id="deleteVehicleBtn" type="submit" class="btn btn-outline-danger">
                                     <i class="bi bi-trash me-1"></i> Borrar
                                 </button>
                             </form>
@@ -183,3 +183,4 @@
             </section>
         </main>
 {{> footer}}
+<script src="/js/vehicle-detail.js"></script>
