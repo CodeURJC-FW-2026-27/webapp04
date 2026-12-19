@@ -237,6 +237,30 @@ async function validateVehicleData(body, editedVehicleId = null) {
     return errors;
 }
 
+// Button of the message page. Every field is always set, so that Mustache does not take a missing one
+// from the outer context. The primary button is dark, the others are outlined
+function messageButton(url, text, icon = 'bi-arrow-left', primary = true) {
+    return { url, text, icon, primary };
+}
+
+// Shows the shared message page as a confirmation (green icon) with the buttons to continue
+function renderConfirmation(res, title, message, buttons) {
+    return res.render('message', { pageTitle: 'Confirmación', title, message, buttons });
+}
+
+// Shows the shared message page as an error (red icon) with a button to the page where the user can continue
+function renderError(res, status, message, redirectUrl, buttonText) {
+    return res.status(status).render('message', {
+        pageTitle: 'Error',
+        isError: true,
+        title: 'Ha ocurrido un error',
+        message,
+        buttons: [messageButton(redirectUrl, buttonText)]
+    });
+}
+
+// Processes the vehicle form, both to create a vehicle (/vehicle/new) and to edit one (/vehicle/:id/edit),
+// so the same code validates and saves the data in both cases
 async function saveVehicleForm(req, res) {
     const vehicleId = req.params.id;
     const isAjax = req.get('X-Requested-With') === 'XMLHttpRequest';
@@ -308,87 +332,6 @@ async function saveVehicleForm(req, res) {
         `El vehículo ${vehicleData.brand} ${vehicleData.model} se ha guardado correctamente en el catálogo de IJAM Motors.`,
         [
             messageButton(`/vehicle/${newId}`, 'Ver detalle del vehículo', 'bi-eye'),
-            messageButton('/', 'Volver al inicio', 'bi-arrow-left', false)
-        ]);
-}
-// Button of the message page. Every field is always set, so that Mustache does not take a missing one
-// from the outer context. The primary button is dark, the others are outlined
-function messageButton(url, text, icon = 'bi-arrow-left', primary = true) {
-    return { url, text, icon, primary };
-}
-
-// Shows the shared message page as a confirmation (green icon) with the buttons to continue
-function renderConfirmation(res, title, message, buttons) {
-    return res.render('message', { pageTitle: 'Confirmación', title, message, buttons });
-}
-
-// Shows the shared message page as an error (red icon) with a button to the page where the user can continue
-function renderError(res, status, message, redirectUrl, buttonText) {
-    return res.status(status).render('message', {
-        pageTitle: 'Error',
-        isError: true,
-        title: 'Ha ocurrido un error',
-        message,
-        buttons: [messageButton(redirectUrl, buttonText)]
-    });
-}
-
-// Processes the vehicle form, both to create a vehicle (/vehicle/new) and to edit one (/vehicle/:id/edit),
-// so the same code validates and saves the data in both cases
-async function saveVehicleForm(req, res) {
-    const vehicleId = req.params.id; // Only exists when editing
-    const formUrl = vehicleId ? `/vehicle/${vehicleId}/edit` : '/vehicle/new';
-
-    const editedVehicle = vehicleId ? await getVehicle(vehicleId) : null;
-    if (vehicleId && !editedVehicle) {
-        return renderError(res, 404, 'El vehículo que intentas editar no existe.', '/', 'Volver al catálogo');
-    }
-
-    const errors = await validateVehicleData(req.body, vehicleId);
-    if (req.imageRejected) {
-        errors.push(IMAGE_FORMAT_ERROR);
-    }
-
-    if (errors.length > 0){
-        // Same error page as the offer forms, with a button to go back to the form
-        return renderError(res, 400, errors.join(' '), formUrl, 'Volver al formulario');
-    }
-
-    const {brand, model, year, lowestPrice, fuelType, bodyType, description} = req.body; //Save the form data to a database
-
-    let imageFilename;
-    if (req.file) {
-        imageFilename = req.file.filename;
-    } else if (editedVehicle) {
-        imageFilename = editedVehicle.imageFilename || null; // When editing without a new image, the previous one is kept
-    } else {
-        imageFilename = null;
-    }
-
-    const vehicleData = {
-        brand: brand.trim(),
-        model: model.trim(),
-        year: Number(year),
-        lowestPrice: Number(lowestPrice),
-        fuelType,
-        bodyType,
-        description: description.trim(),
-        imageFilename: imageFilename
-    };
-
-    if (editedVehicle) {
-        await updateVehicle(vehicleId, vehicleData);
-        return renderConfirmation(res, '¡Vehículo actualizado!',
-            `Los cambios en el vehículo ${vehicleData.brand} ${vehicleData.model} se han guardado correctamente.`,
-            [messageButton(`/vehicle/${vehicleId}`, 'Volver al detalle del vehículo')]);
-    }
-
-    const result = await addVehicle(vehicleData);
-
-    renderConfirmation(res, '¡Vehículo añadido al catálogo!',
-        `El vehículo ${vehicleData.brand} ${vehicleData.model} se ha guardado correctamente en el catálogo de IJAM Motors.`,
-        [
-            messageButton(`/vehicle/${result.insertedId}`, 'Ver detalle del vehículo', 'bi-eye'),
             messageButton('/', 'Volver al inicio', 'bi-arrow-left', false)
         ]);
 }
