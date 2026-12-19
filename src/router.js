@@ -459,10 +459,35 @@ function buildOfferData(body, imageFilename) {
 }
 
 // Create secondary entity (Offer)
+// Real-time AJAX duplicate check for offers (same site, seller and price on the same vehicle)
+router.get('/vehicle/:id/offers/check-duplicate', async (req, res) => {
+    const vehicle = await getVehicle(req.params.id);
+    if (!vehicle) {
+        return sendJsonError(res, 404, 'El vehículo solicitado no existe.');
+    }
+
+    const { site, seller, price, excludeId } = req.query;
+    const numPrice = Number(price);
+    const normalizedSeller = (seller || '').trim().toLowerCase();
+
+    const duplicate = Boolean(site && normalizedSeller && !isNaN(numPrice)) &&
+        (vehicle.offers || []).some(offer => {
+            if (excludeId && offer._id.toString() === excludeId) return false;
+            return (
+                offer.site === site &&
+                offer.seller.trim().toLowerCase() === normalizedSeller &&
+                Number(offer.price) === numPrice
+            );
+        });
+
+    res.json({ duplicate });
+});
+
+// Create secondary entity (Offer) via AJAX
 router.post('/vehicle/:id/offers', upload.single('image'), async (req, res) => {
     const vehicle = await getVehicle(req.params.id);
     if (!vehicle) {
-        return renderError(res, 404, 'El vehículo al que intentas añadir la oferta no existe.', '/', 'Volver al catálogo');
+        return sendJsonError(res, 404, 'El vehículo al que intentas añadir la oferta no existe.');
     }
 
     const errors = validateOfferData(req.body, vehicle.offers || []);
@@ -470,17 +495,36 @@ router.post('/vehicle/:id/offers', upload.single('image'), async (req, res) => {
         errors.push(IMAGE_FORMAT_ERROR);
     }
     if (errors.length > 0) {
-        return renderError(res, 400, errors.join(' '), `/vehicle/${req.params.id}`, 'Volver al vehículo');
+        return sendJsonError(res, 400, errors.join(' '));
     }
 
     const offerData = buildOfferData(req.body, req.file ? req.file.filename : null);
-
     await addOfferToVehicle(req.params.id, offerData);
 
-    renderConfirmation(res, '¡Oferta añadida!',
-        'La nueva oferta se ha vinculado correctamente al vehículo.',
-        [messageButton(`/vehicle/${req.params.id}`, 'Volver al detalle del vehículo')]);
+    // Reload vehicle to get the newly generated offer _id and recalculated lowestPrice
+    const updatedVehicle = await getVehicle(req.params.id);
+    const offers = updatedVehicle.offers || [];
+    const created = offers[offers.length - 1];
+
+    res.status(201).json({
+        offer: {
+            _id: created._id.toString(),
+            vehicleId: req.params.id,
+            site: created.site,
+            siteLabel: SITE_LABELS[created.site] || created.site,
+            price: created.price,
+            priceText: Number(created.price).toLocaleString('es-ES'),
+            kilometers: created.kilometers,
+            kmText: Number(created.kilometers).toLocaleString('es-ES'),
+            seller: created.seller,
+            url: created.url,
+            date: created.date,
+            imageFilename: created.imageFilename || null
+        },
+        lowestPriceText: Number(updatedVehicle.lowestPrice).toLocaleString('es-ES')
+    });
 });
+
 
 // Delete secondary entity (Offer)
 router.post('/vehicle/:id/offers/:offerId/delete', async (req, res) => {
