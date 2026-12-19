@@ -1,6 +1,8 @@
 import express from 'express';
 import multer from 'multer';
 import { findDuplicateVehicles, addVehicle, updateVehicle, getVehicle, getVehicles, countVehicles, deleteVehicle, addOfferToVehicle, updateOfferInVehicle, deleteOfferFromVehicle, UPLOADS_FOLDER, PAGE_SIZE } from './vehicles.js';
+import fs from 'node:fs/promises';
+import path from 'node:path';
 
 // Image formats that browsers can show (photos in other formats, like HEIC from phones, would appear broken)
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
@@ -346,6 +348,21 @@ router.post('/vehicle/:id/edit', upload.single('image'), saveVehicleForm);
 function findOffer(vehicle, offerId) {
     return (vehicle?.offers || []).find(offer => offer._id.toString() === offerId);
 }
+
+// Real-time AJAX duplicate check for vehicles
+router.get('/api/vehicles/check-duplicate', async (req, res) => {
+    const brand = typeof req.query.brand === 'string' ? req.query.brand.trim() : '';
+    const model = typeof req.query.model === 'string' ? req.query.model.trim() : '';
+    const excludeId = typeof req.query.excludeId === 'string' ? req.query.excludeId : null;
+
+    if (!brand || !model) {
+        return res.json({ duplicate: false });
+    }
+
+    const existing = await findDuplicateVehicles(brand, model);
+    const duplicate = Boolean(existing && existing._id.toString() !== excludeId);
+    res.json({ duplicate });
+});
 
 // Vehicle detail page
 router.get('/vehicle/:id', async (req, res) => {
