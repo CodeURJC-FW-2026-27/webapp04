@@ -190,54 +190,127 @@ router.get('/vehicle/new', (req, res) => {
 // It is shared by the routes that create and edit a vehicle: when editing, editedVehicleId stops the
 // vehicle from being reported as a duplicate of itself
 async function validateVehicleData(body, editedVehicleId = null) {
-    const {brand, model, year, lowestPrice, fuelType, bodyType, description} = body;
+    const { brand, model, year, lowestPrice, fuelType, bodyType, description } = body;
+    const errors = {};
 
-    const errors = [];
-    if (!brand || !model || !year || !lowestPrice || !fuelType || !bodyType || !description) {
-        errors.push('Todos los campos son obligatorios.'); // All fields are required
+    if (!brand || !brand.trim()) {
+        errors.brand = 'La marca es obligatoria.';
+    } else if (!/^[A-ZÁÉÍÓÚÑ]/.test(brand.trim())) {
+        errors.brand = 'La marca debe comenzar con una letra mayúscula.';
     }
 
-    if (brand && !/^[A-ZÁÉÍÓÚÑ]/.test(brand.trim())) {
-        errors.push('La marca debe comenzar con una letra mayúscula.'); //The brand must begin with capital letters
-    } 
-
-    if (model && !/^[A-ZÁÉÍÓÚÑ]/.test(model.trim())) {
-        errors.push('El modelo debe comenzar con una letra mayúscula.'); //The model must begin with capital letters
+    if (!model || !model.trim()) {
+        errors.model = 'El modelo es obligatorio.';
+    } else if (!/^[A-ZÁÉÍÓÚÑ]/.test(model.trim())) {
+        errors.model = 'El modelo debe comenzar con una letra mayúscula.';
     }
 
-    if (fuelType && !Object.hasOwn(FUEL_LABELS, fuelType)) {
-        errors.push('El combustible seleccionado no es válido.'); // The fuel type must be one of the list (the form can be edited in the browser)
+    if (!fuelType || !Object.hasOwn(FUEL_LABELS, fuelType)) {
+        errors.fuelType = 'El combustible seleccionado no es válido.';
     }
 
-    if (bodyType && !Object.hasOwn(BODY_LABELS, bodyType)) {
-        errors.push('La carrocería seleccionada no es válida.'); // The body type must be one of the list (the form can be edited in the browser)
+    if (!bodyType || !Object.hasOwn(BODY_LABELS, bodyType)) {
+        errors.bodyType = 'La carrocería seleccionada no es válida.';
     }
 
-    if (description && (description.trim().length < 10 || description.trim().length > 300)) {
-        errors.push('La descripción debe tener un mínimo de 10 caracteres y un máximo de 300.'); //The description must be between 10-300 chars
+    if (!description || description.trim().length < 10 || description.trim().length > 300) {
+        errors.description = 'La descripción debe tener un mínimo de 10 caracteres y un máximo de 300.';
     }
 
     const numYear = Number(year);
+    if (!year || !Number.isInteger(numYear) || numYear < 1900 || numYear > 2026) {
+        errors.year = 'El año debe ser un número entero entre 1900 y 2026.';
+    }
+
     const numPrice = Number(lowestPrice);
-
-    if (!Number.isInteger(numYear) || numYear < 1900 || numYear > 2026) {
-        errors.push('El año debe ser un número válido entre 1900 y 2026.'); //The year has to be a whole number between 1900-2026
+    if (!lowestPrice || isNaN(numPrice) || numPrice <= 0) {
+        errors.lowestPrice = 'El precio debe ser un número mayor que 0.';
     }
 
-    if (isNaN(numPrice) || numPrice <= 0) {
-        errors.push('El precio debe ser mayor que 0.'); //The price has to be a number and greater than 0
-    }
-
-    if (brand && model) {  
-        const duplicateVehicle = await findDuplicateVehicles(brand.trim(), model.trim());  //Check if the vehicles are not duplicate
-        if (duplicateVehicle && duplicateVehicle._id.toString() !== editedVehicleId){
-            errors.push('Ya existe este vehículo.');
+    if (brand && model && !errors.brand && !errors.model) {
+        const duplicateVehicle = await findDuplicateVehicles(brand.trim(), model.trim());
+        if (duplicateVehicle && duplicateVehicle._id.toString() !== editedVehicleId) {
+            errors.model = 'Ya existe este vehículo.';
         }
     }
 
     return errors;
 }
 
+async function saveVehicleForm(req, res) {
+    const vehicleId = req.params.id;
+    const isAjax = req.get('X-Requested-With') === 'XMLHttpRequest';
+    const formUrl = vehicleId ? `/vehicle/${vehicleId}/edit` : '/vehicle/new';
+
+    const editedVehicle = vehicleId ? await getVehicle(vehicleId) : null;
+    if (vehicleId && !editedVehicle) {
+        if (isAjax) return sendJsonError(res, 404, 'El vehículo que intentas editar no existe.');
+        return renderError(res, 404, 'El vehículo que intentas editar no existe.', '/', 'Volver al catálogo');
+    }
+
+    const fieldErrors = await validateVehicleData(req.body, vehicleId);
+    if (req.imageRejected) {
+        fieldErrors.image = IMAGE_FORMAT_ERROR;
+    }
+
+    if (Object.keys(fieldErrors).length > 0) {
+        const msg = Object.values(fieldErrors).join(' ');
+        if (isAjax) return sendJsonError(res, 400, msg, fieldErrors);
+        return renderError(res, 400, msg, formUrl, 'Volver al formulario');
+    }
+
+    const { brand, model, year, lowestPrice, fuelType, bodyType, description } = req.body;
+    const removeImage = req.body.removeImage === 'true';
+
+    let imageFilename = editedVehicle ? (editedVehicle.imageFilename || null) : null;
+
+    if (req.file) {
+        // If replacing an existing image during edit, delete the old physical file
+        if (editedVehicle?.imageFilename) {
+            await fs.rm(path.join(UPLOADS_FOLDER, editedVehicle.imageFilename), { force: true });
+        }
+        imageFilename = req.file.filename;
+    } else if (editedVehicle && removeImage && editedVehicle.imageFilename) {
+        // If user clicked "Quitar imagen" during edit, delete the physical file
+        await fs.rm(path.join(UPLOADS_FOLDER, editedVehicle.imageFilename), { force: true });
+        imageFilename = null;
+    }
+
+    const vehicleData = {
+        brand: brand.trim(),
+        model: model.trim(),
+        year: Number(year),
+        lowestPrice: Number(lowestPrice),
+        fuelType,
+        bodyType,
+        description: description.trim(),
+        imageFilename
+    };
+
+    if (editedVehicle) {
+        await updateVehicle(vehicleId, vehicleData);
+        if (isAjax) {
+            return res.json({ redirect: `/vehicle/${vehicleId}` });
+        }
+        return renderConfirmation(res, '¡Vehículo actualizado!',
+            `Los cambios en el vehículo ${vehicleData.brand} ${vehicleData.model} se han guardado correctamente.`,
+            [messageButton(`/vehicle/${vehicleId}`, 'Volver al detalle del vehículo')]);
+    }
+
+    const result = await addVehicle(vehicleData);
+    const newId = result.insertedId.toString();
+
+    if (isAjax) {
+        return res.status(201).json({ redirect: `/vehicle/${newId}` });
+    }
+
+    renderConfirmation(res, '¡Vehículo añadido al catálogo!',
+        `El vehículo ${vehicleData.brand} ${vehicleData.model} se ha guardado correctamente en el catálogo de IJAM Motors.`,
+        [
+            messageButton(`/vehicle/${newId}`, 'Ver detalle del vehículo', 'bi-eye'),
+            messageButton('/', 'Volver al inicio', 'bi-arrow-left', false)
+        ]);
+}
 // Button of the message page. Every field is always set, so that Mustache does not take a missing one
 // from the outer context. The primary button is dark, the others are outlined
 function messageButton(url, text, icon = 'bi-arrow-left', primary = true) {
