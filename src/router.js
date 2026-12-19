@@ -526,24 +526,29 @@ router.post('/vehicle/:id/offers', upload.single('image'), async (req, res) => {
 });
 
 
-// Delete secondary entity (Offer)
+// Delete secondary entity (Offer) via AJAX
 router.post('/vehicle/:id/offers/:offerId/delete', async (req, res) => {
     const vehicle = await getVehicle(req.params.id);
-    if (!vehicle) {
-        return renderError(res, 404, 'El vehículo solicitado no existe.', '/', 'Volver al catálogo');
+    if (!vehicle) {º
+        return sendJsonError(res, 404, 'El vehículo solicitado no existe.');
     }
 
-    // The offer must exist, so a wrong id shows the error page instead of failing or confirming a delete that did not happen
     if (!findOffer(vehicle, req.params.offerId)) {
-        return renderError(res, 404, 'La oferta que intentas borrar no existe.', `/vehicle/${req.params.id}`, 'Volver al vehículo');
+        return sendJsonError(res, 404, 'La oferta que intentas borrar no existe.');
     }
 
     await deleteOfferFromVehicle(req.params.id, req.params.offerId);
 
-    renderConfirmation(res, '¡Oferta eliminada!',
-        'La oferta ha sido eliminada de este vehículo.',
-        [messageButton(`/vehicle/${req.params.id}`, 'Volver al detalle del vehículo')]);
+    // Reload vehicle to get the updated lowestPrice and remaining offers count
+    const updatedVehicle = await getVehicle(req.params.id);
+
+    res.json({
+        deletedId: req.params.offerId,
+        lowestPriceText: Number(updatedVehicle.lowestPrice).toLocaleString('es-ES'),
+        hasOffers: (updatedVehicle.offers || []).length > 0
+    });
 });
+
 
 // Show edit form for a specific offer
 router.get('/vehicle/:id/offers/:offerId/edit', async (req, res) => {

@@ -78,7 +78,7 @@
                             <a href="/vehicle/${escapeHtml(offer.vehicleId)}/offers/${escapeHtml(offer._id)}/edit" class="btn btn-sm btn-outline-secondary" title="Editar oferta">
                                 <i class="bi bi-pencil"></i>
                             </a>
-                            <form action="/vehicle/${escapeHtml(offer.vehicleId)}/offers/${escapeHtml(offer._id)}/delete" method="post" class="m-0">
+                            <form action="/vehicle/${escapeHtml(offer.vehicleId)}/offers/${escapeHtml(offer._id)}/delete" method="post" class="m-0 delete-offer-form">
                                 <button type="submit" class="btn btn-sm btn-outline-danger" title="Borrar oferta">
                                     <i class="bi bi-trash"></i>
                                 </button>
@@ -182,6 +182,59 @@
 
             offerForm.reset();
             offerForm.classList.remove('was-validated');
+        });
+    }
+
+    // --- Delete Offer dynamically (delegated so newly created cards work too) ---
+    if (offersList) {
+        offersList.addEventListener('submit', async (event) => {
+            const form = event.target.closest('.delete-offer-form');
+            if (!form) {
+                return;
+            }
+
+            event.preventDefault();
+
+            const confirmed = await UI.confirm({
+                title: '¿Borrar oferta?',
+                message: 'Esta oferta se eliminará de la comparativa del vehículo.',
+                confirmText: 'Borrar',
+                confirmClass: 'btn-danger',
+                confirmIcon: 'bi-trash'
+            });
+
+            if (!confirmed) {
+                return;
+            }
+
+            const submitBtn = form.querySelector('button[type="submit"]');
+            const data = await UI.request(submitBtn, form.action, {
+                method: 'POST',
+                loadingText: ''
+            });
+
+            if (!data) {
+                return;
+            }
+
+            const offerItem = form.closest('.offer-item');
+            if (offerItem) {
+                offerItem.remove();
+            }
+
+            if (lowestPriceEl && data.lowestPriceText) {
+                lowestPriceEl.textContent = `${data.lowestPriceText} €`;
+            }
+
+            if (!data.hasOffers && !document.getElementById('noOffersAlert')) {
+                offersList.insertAdjacentHTML('beforeend', `
+                    <div id="noOffersAlert" class="col-12">
+                        <div class="alert alert-light border text-center py-4">
+                            Todavía no hay ofertas registradas para este vehículo. ¡Añade la primera abajo!
+                        </div>
+                    </div>
+                `);
+            }
         });
     }
 
