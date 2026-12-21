@@ -20,10 +20,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const removeImageBtn = document.getElementById('removeImageBtn');
     const imageError = document.getElementById('imageError');
 
-    // Submit button and loading spinner references
     const submitBtn = document.getElementById('submitVehicleBtn');
-    const submitSpinner = document.getElementById('submitSpinner');
-    const submitText = document.getElementById('submitText');
 
     // Validation rules constants
     const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
@@ -31,20 +28,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const MODEL_REGEX = /^[A-ZÁÉÍÓÚÑ0-9]/; // Some models are numbers (e.g. "Peugeot 3008")
     const DUPLICATE_CHECK_DELAY = 300; // Milliseconds without typing before asking the server
     const excludeId = form.dataset.vehicleId || '';
-
-    // Displays server or connection errors using the shared error modal from footer.html
-    function showErrorDialog(message) {
-        if (window.UI && typeof window.UI.showError === 'function') {
-            window.UI.showError(message);
-            return;
-        }
-        const modalEl = document.getElementById('errorModal');
-        const msgEl = document.getElementById('errorModalMessage');
-        if (modalEl && msgEl) {
-            msgEl.textContent = message;
-            bootstrap.Modal.getOrCreateInstance(modalEl).show();
-        }
-    }
 
     // Shows an error under a field with the Bootstrap validation classes. Without error, the field is marked as right
     function setFieldError(input, error) {
@@ -105,9 +88,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (excludeId) params.append('excludeId', excludeId);
 
         try {
-            const res = await fetch(`/api/vehicles/check-duplicate?${params}`);
-            const data = await res.json();
-            if (data.duplicate) {
+            const { duplicate } = await UI.fetchJSON(`/api/vehicles/check-duplicate?${params}`);
+            if (duplicate) {
                 duplicateName = vehicleName;
                 validateField(modelInput);
             }
@@ -156,21 +138,41 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // Validates the selected image format and renders a live preview using FileReader
-    function handleFile(file) {
-        if (!file || !ALLOWED_TYPES.includes(file.type)) {
-            imageError.classList.remove('d-none');
-            return;
-        }
-        imageError.classList.add('d-none');
+    // Shows an error under the image area ('' hides it)
+    function setImageError(error) {
+        imageError.textContent = error;
+        imageError.classList.toggle('d-none', !error);
+    }
 
-        const reader = new FileReader();
-        reader.onload = (e) => {
-            previewImg.src = e.target.result;
-            previewContainer.classList.remove('d-none');
+    // Image chosen by the user, which is sent with the form
+    let selectedImage = null;
+
+    // Puts the chosen image in the file input, or leaves it empty. Its files can only be changed with a DataTransfer
+    function updateFileInput() {
+        const transfer = new DataTransfer();
+        if (selectedImage) {
+            transfer.items.add(selectedImage);
+        }
+        fileInput.files = transfer.files;
+    }
+
+    // Uses the file chosen or dropped by the user and shows its preview.
+    // Files that are not images are discarded, so the form keeps the image it had
+    function selectImage(file) {
+        const isImage = ALLOWED_TYPES.includes(file.type);
+        setImageError(isImage ? '' : 'No se ha añadido el archivo: la imagen debe estar en formato JPG, PNG, WEBP o GIF.');
+        if (isImage) {
+            selectedImage = file;
             removeImageInput.value = 'false'; // Reset deletion flag since a new image was chosen
-        };
-        reader.readAsDataURL(file);
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                previewImg.src = e.target.result;
+                previewContainer.classList.remove('d-none');
+            };
+            reader.readAsDataURL(file);
+        }
+        updateFileInput();
     }
 
     // Open the hidden file input when clicking anywhere inside the drop zone
@@ -178,7 +180,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Handle file selection through the standard file picker
     fileInput.addEventListener('change', () => {
-        if (fileInput.files[0]) handleFile(fileInput.files[0]);
+        if (fileInput.files[0]) selectImage(fileInput.files[0]);
     });
 
     // Visual highlight while dragging a file over the drop zone
@@ -197,82 +199,53 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    // Assign the dropped file to the hidden input via DataTransfer and show its preview
+    // Use the dropped file like the ones chosen with the file picker
     dropZone.addEventListener('drop', (e) => {
         const file = e.dataTransfer.files[0];
-        if (file) {
-            const dt = new DataTransfer();
-            dt.items.add(file);
-            fileInput.files = dt.files;
-            handleFile(file);
-        }
+        if (file) selectImage(file);
     });
 
     // Clear the selected/current image and flag it for deletion on the server during edit
     removeImageBtn.addEventListener('click', () => {
-        fileInput.value = '';
+        selectedImage = null;
+        updateFileInput();
         previewImg.src = '';
         previewContainer.classList.add('d-none');
         removeImageInput.value = 'true';
-        imageError.classList.add('d-none');
+        setImageError('');
     });
+
+    // Shows under each field the errors found by the server ({ field: 'message' })
+    function showServerErrors(errors = {}) {
+        for (const [field, message] of Object.entries(errors)) {
+            if (field === 'image') {
+                setImageError(message);
+            } else {
+                setFieldError(form.elements[field], message);
+            }
+        }
+    }
 
     // Submit the form via AJAX with loading spinner, redirecting on success or showing error modal
     form.addEventListener('submit', async (e) => {
         e.preventDefault();
 
-        const isValid = await validateForm();
-        if (!isValid) return;
-
-        // Disable button and show loading spinner while the request is in flight
-        submitBtn.disabled = true;
-        submitSpinner.classList.remove('d-none');
-        submitText.textContent = 'Guardando...';
-
+        // The button is disabled from the beginning, so a double click does not send the form twice
+        UI.showSpinner(submitBtn, 'Guardando...');
         try {
-            const formData = new FormData(form);
-            const res = await fetch(form.action, {
+            if (!await validateForm()) return;
+
+            const data = await UI.fetchJSON(form.action, {
                 method: 'POST',
                 headers: { 'X-Requested-With': 'XMLHttpRequest' },
-                body: formData
+                body: new FormData(form)
             });
-
-            const data = await res.json();
-
-            if (!res.ok) {
-                // Highlight individual fields returned by server-side validation
-                if (data.errors) {
-                    const fieldMap = {
-                        brand: brandInput,
-                        model: modelInput,
-                        year: yearInput,
-                        lowestPrice: priceInput,
-                        fuelType: fuelInput,
-                        bodyType: bodyInput,
-                        description: descInput
-                    };
-                    for (const [field, message] of Object.entries(data.errors)) {
-                        if (field === 'image') {
-                            imageError.textContent = message;
-                            imageError.classList.remove('d-none');
-                        } else if (fieldMap[field]) {
-                            setFieldError(fieldMap[field], message);
-                        }
-                    }
-                }
-                showErrorDialog(data.error || 'No se pudo guardar el vehículo.');
-                return;
-            }
-
-            // Redirect to the vehicle detail page returned by the server
-            window.location.href = data.redirect;
-        } catch {
-            showErrorDialog('Error de conexión con el servidor. Inténtalo de nuevo.');
+            window.location.href = data.redirect; // Detail page of the vehicle
+        } catch (error) {
+            showServerErrors(error.errors);
+            UI.handleError(error);
         } finally {
-            // Restore button state if there was an error
-            submitBtn.disabled = false;
-            submitSpinner.classList.add('d-none');
-            submitText.textContent = 'Guardar';
+            UI.hideSpinner(submitBtn);
         }
     });
 });
