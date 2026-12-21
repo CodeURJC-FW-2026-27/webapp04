@@ -417,7 +417,8 @@ router.get('/vehicle/:id', async (req, res) => {
     res.render('vehicle', {
         pageTitle: `${vehicle.brand} ${vehicle.model}`,
         ...toVehicleView(vehicle),
-        offers: (vehicle.offers || []).map(offer => toOfferView(offer, req.params.id))
+        offers: (vehicle.offers || []).map(offer => toOfferView(offer, req.params.id)),
+        siteOptions: formOptions(SITE_LABELS)
     });
 });
 

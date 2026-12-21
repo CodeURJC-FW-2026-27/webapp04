@@ -41,14 +41,9 @@
     const createOfferBtn = document.getElementById('createOfferBtn');
     const offersList = document.getElementById('offersList');
     const lowestPriceEl = document.getElementById('vehicleLowestPrice');
+    const editOfferTemplate = document.getElementById('editOfferTemplate');
 
     const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
-
-    function escapeHtml(value) {
-        const div = document.createElement('div');
-        div.textContent = value ?? '';
-        return div.innerHTML;
-    }
 
     // Shows the lowest price of the vehicle, which can change when its offers change
     function updateLowestPrice(priceText) {
@@ -198,103 +193,44 @@
         });
     }
 
-    // --- Edit Offer in-place (inline form inside the card) ---
-    function renderEditOfferFormHtml(offer) {
-        const siteOptions = [
-            { value: 'cochesnet', label: 'Coches.net' },
-            { value: 'wallapop', label: 'Wallapop' },
-            { value: 'milanuncios', label: 'Milanuncios' },
-            { value: 'autoscout24', label: 'AutoScout24' }
-        ].map((opt) =>
-            `<option value="${opt.value}"${opt.value === offer.site ? ' selected' : ''}>${opt.label}</option>`
-        ).join('');
+    // --- Edit Offer in-place (inline form instead of the card) ---
+    const EDITABLE_FIELDS = ['site', 'price', 'kilometers', 'seller', 'url', 'date'];
 
-        return `
-            <div class="card offer-card h-100 shadow-sm border border-primary">
-                <div class="card-header bg-light border-0 pt-3 d-flex justify-content-between align-items-center">
-                    <span class="fw-bold small text-primary"><i class="bi bi-pencil-square me-1"></i> Editando oferta</span>
-                </div>
-                <form class="card-body edit-offer-form" action="/vehicle/${escapeHtml(offer.vehicleId)}/offers/${escapeHtml(offer._id)}/edit" method="post" enctype="multipart/form-data" novalidate>
-                    <div class="mb-2">
-                        <label class="form-label form-label-sm mb-1">Portal</label>
-                        <select class="form-select form-select-sm" name="site" required>
-                            ${siteOptions}
-                        </select>
-                        <div class="invalid-feedback">Selecciona una página de origen.</div>
-                    </div>
-                    <div class="row g-2 mb-2">
-                        <div class="col-6">
-                            <label class="form-label form-label-sm mb-1">Precio (€)</label>
-                            <input class="form-control form-control-sm" name="price" type="number" min="1" max="1000000" step="1" value="${escapeHtml(offer.price)}" required />
-                            <div class="invalid-feedback">Entre 1 y 1.000.000 €.</div>
-                        </div>
-                        <div class="col-6">
-                            <label class="form-label form-label-sm mb-1">Km</label>
-                            <input class="form-control form-control-sm" name="kilometers" type="number" min="0" max="2000000" step="1" value="${escapeHtml(offer.kilometers)}" required />
-                            <div class="invalid-feedback">Entre 0 y 2.000.000.</div>
-                        </div>
-                    </div>
-                    <div class="mb-2">
-                        <label class="form-label form-label-sm mb-1">Vendedor</label>
-                        <input class="form-control form-control-sm" name="seller" type="text" minlength="2" maxlength="80" value="${escapeHtml(offer.seller)}" required />
-                        <div class="invalid-feedback">Entre 2 y 80 caracteres.</div>
-                    </div>
-                    <div class="mb-2">
-                        <label class="form-label form-label-sm mb-1">Enlace</label>
-                        <input class="form-control form-control-sm" name="url" type="url" pattern="https?://.+" value="${escapeHtml(offer.url)}" required />
-                        <div class="invalid-feedback">Debe empezar por http:// o https://.</div>
-                    </div>
-                    <div class="mb-2">
-                        <label class="form-label form-label-sm mb-1">Fecha</label>
-                        <input class="form-control form-control-sm" name="date" type="date" value="${escapeHtml(offer.date)}" required />
-                        <div class="invalid-feedback">Selecciona una fecha válida.</div>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label form-label-sm mb-1">Nueva imagen (opcional)</label>
-                        <input class="form-control form-control-sm" name="image" type="file" accept="image/jpeg,image/png,image/webp,image/gif" />
-                        <div class="invalid-feedback">Solo JPG, PNG, WEBP o GIF.</div>
-                    </div>
-                    <div class="d-flex justify-content-end gap-2">
-                        <button type="button" class="btn btn-sm btn-outline-secondary cancel-edit-offer-btn">Cancelar</button>
-                        <button type="submit" class="btn btn-sm btn-primary save-edit-offer-btn">Guardar</button>
-                    </div>
-                </form>
-            </div>
-        `;
+    // Hides the card of an offer and shows in its place a copy of the edit form with the data of the offer,
+    // which is in the data attributes of its element (views/offer-cards.html)
+    function openEditForm(offerItem) {
+        const { offerId, vehicleId } = offerItem.dataset;
+        const editCard = editOfferTemplate.content.firstElementChild.cloneNode(true);
+        const form = editCard.querySelector('.edit-offer-form');
+
+        form.action = `/vehicle/${vehicleId}/offers/${offerId}/edit`;
+        for (const field of EDITABLE_FIELDS) {
+            form.elements[field].value = offerItem.dataset[field];
+        }
+        // The fields are the same as in the create form, so they need other ids to not be repeated in the page
+        for (const label of form.querySelectorAll('label')) {
+            const input = form.elements[label.htmlFor];
+            input.id = `${input.name}-${offerId}`;
+            label.htmlFor = input.id;
+        }
+
+        offerItem.querySelector('.offer-card').classList.add('d-none');
+        offerItem.append(editCard);
+    }
+
+    function closeEditForm(offerItem) {
+        offerItem.lastElementChild.remove();
+        offerItem.querySelector('.offer-card').classList.remove('d-none');
     }
 
     if (offersList) {
         // Open inline edit form or cancel editing
         offersList.addEventListener('click', (event) => {
-            const editBtn = event.target.closest('.edit-offer-btn');
-            if (editBtn) {
-                const offerItem = editBtn.closest('.offer-item');
-                if (!offerItem) return;
-
-                // Store original card HTML so "Cancelar" restores it instantly
-                offerItem.dataset.originalHtml = offerItem.innerHTML;
-
-                const d = offerItem.dataset;
-                offerItem.innerHTML = renderEditOfferFormHtml({
-                    _id: d.offerId,
-                    vehicleId: d.vehicleId,
-                    site: d.site,
-                    price: d.price,
-                    kilometers: d.kilometers,
-                    seller: d.seller,
-                    url: d.url,
-                    date: d.date
-                });
-                return;
-            }
-
-            const cancelBtn = event.target.closest('.cancel-edit-offer-btn');
-            if (cancelBtn) {
-                const offerItem = cancelBtn.closest('.offer-item');
-                if (offerItem && offerItem.dataset.originalHtml) {
-                    offerItem.innerHTML = offerItem.dataset.originalHtml;
-                    delete offerItem.dataset.originalHtml;
-                }
+            const offerItem = event.target.closest('.offer-item');
+            if (event.target.closest('.edit-offer-btn')) {
+                openEditForm(offerItem);
+            } else if (event.target.closest('.cancel-edit-offer-btn')) {
+                closeEditForm(offerItem);
             }
         });
 

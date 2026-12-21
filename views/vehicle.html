@@ -88,6 +88,25 @@
                         {{/offers}}
                     </div>
 
+                    <!-- Form that replaces the card of an offer while it is edited. public/js/vehicle-detail.js copies it and fills in the data -->
+                    <template id="editOfferTemplate">
+                        <div class="card h-100 shadow-sm border-primary">
+                            <div class="card-header bg-light border-0 pt-3">
+                                <span class="fw-bold small text-primary"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i> Editando oferta</span>
+                            </div>
+                            <form class="card-body edit-offer-form" method="post" enctype="multipart/form-data" novalidate>
+                                <div class="row row-cols-1 g-3">
+                                    {{> offer-fields}}
+                                </div>
+                                <p class="form-text">Si no eliges ninguna imagen, se mantiene la que tuviera la oferta.</p>
+                                <div class="d-flex justify-content-end gap-2 mt-3">
+                                    <button type="button" class="btn btn-sm btn-outline-secondary cancel-edit-offer-btn">Cancelar</button>
+                                    <button type="submit" class="btn btn-sm btn-primary save-edit-offer-btn">Guardar</button>
+                                </div>
+                            </form>
+                        </div>
+                    </template>
+
                     <!-- Create Secondary Entity Form -->
                     <div class="row gx-5 justify-content-center">
                         <div class="col-lg-8">
@@ -96,58 +115,11 @@
                                 <p class="text-muted text-center mb-4">Registra una nueva oferta detectada en otro portal web para comparar su precio.</p>
 
                                 <form id="offerForm" action="/vehicle/{{_id}}/offers" method="post" enctype="multipart/form-data" data-vehicle-id="{{_id}}" novalidate>
-                                    <div class="row g-3">
-                                        <div class="col-md-6">
-                                            <label class="form-label" for="site">Página de origen</label>
-                                            <select class="form-select" id="site" name="site" required>
-                                                <option value="" selected disabled>Selecciona una opción</option>
-                                                <option value="cochesnet">Coches.net</option>
-                                                <option value="wallapop">Wallapop</option>
-                                                <option value="milanuncios">Milanuncios</option>
-                                                <option value="autoscout24">AutoScout24</option>
-                                            </select>
-                                            <div class="invalid-feedback">Selecciona una página de origen.</div>
-                                        </div>
-
-                                        <div class="col-md-6">
-                                            <label class="form-label" for="price">Precio (€)</label>
-                                            <input class="form-control" id="price" name="price" type="number" min="1" max="1000000" step="1" placeholder="Ej. 24000" required />
-                                            <div class="invalid-feedback">Introduce un precio válido entre 1 y 1.000.000 €.</div>
-                                        </div>
-
-                                        <div class="col-md-6">
-                                            <label class="form-label" for="kilometers">Kilometraje (km)</label>
-                                            <input class="form-control" id="kilometers" name="kilometers" type="number" min="0" max="2000000" step="1" placeholder="Ej. 65000" required />
-                                            <div class="invalid-feedback">Introduce un kilometraje válido (0 a 2.000.000 km).</div>
-                                        </div>
-
-                                        <div class="col-md-6">
-                                            <label class="form-label" for="seller">Vendedor</label>
-                                            <input class="form-control" id="seller" name="seller" type="text" minlength="2" maxlength="80" placeholder="Ej. Automóviles Gómez" required />
-                                            <div class="invalid-feedback">El vendedor debe tener entre 2 y 80 caracteres.</div>
-                                        </div>
-
-                                        <div class="col-md-6">
-                                            <label class="form-label" for="url">Enlace al anuncio original</label>
-                                            <input class="form-control" id="url" name="url" type="url" pattern="https?://.+" placeholder="https://..." required />
-                                            <div class="invalid-feedback">Introduce una URL válida que empiece por http:// o https://.</div>
-                                        </div>
-
-                                        <div class="col-md-6">
-                                            <label class="form-label" for="date">Fecha de publicación</label>
-                                            <input class="form-control" id="date" name="date" type="date" required />
-                                            <div class="invalid-feedback">Selecciona una fecha válida.</div>
-                                        </div>
-
-                                        <div class="col-12">
-                                            <label class="form-label" for="image">Imagen de la unidad (opcional)</label>
-                                            <input class="form-control" id="image" name="image" type="file" accept="image/jpeg,image/png,image/webp,image/gif" />
-                                            <div class="invalid-feedback">La imagen debe ser JPG, PNG, WEBP o GIF.</div>
-                                        </div>
-
-                                        <div class="col-12 d-flex justify-content-end gap-2 mt-4">
-                                            <button id="createOfferBtn" class="btn btn-primary px-4" type="submit">Crear</button>
-                                        </div>
+                                    <div class="row row-cols-1 row-cols-md-2 g-3">
+                                        {{> offer-fields}}
+                                    </div>
+                                    <div class="d-flex justify-content-end mt-4">
+                                        <button id="createOfferBtn" class="btn btn-primary px-4" type="submit">Crear</button>
                                     </div>
                                 </form>
 

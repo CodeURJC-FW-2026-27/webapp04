@@ -1,0 +1,47 @@
+{{! Fields of the offer form. Used by vehicle.html in the form that creates an offer and in the one that edits it inside its card}}
+<div class="col">
+    <label class="form-label" for="site">Página de origen</label>
+    <select class="form-select" id="site" name="site" required>
+        <option value="" selected disabled>Selecciona una opción</option>
+        {{#siteOptions}}
+        <option value="{{value}}">{{label}}</option>
+        {{/siteOptions}}
+    </select>
+    <div class="invalid-feedback">Selecciona una página de origen.</div>
+</div>
+
+<div class="col">
+    <label class="form-label" for="price">Precio (€)</label>
+    <input class="form-control" id="price" name="price" type="number" min="1" max="1000000" step="1" placeholder="Ej. 24000" required />
+    <div class="invalid-feedback">Introduce un precio válido entre 1 y 1.000.000 €.</div>
+</div>
+
+<div class="col">
+    <label class="form-label" for="kilometers">Kilometraje (km)</label>
+    <input class="form-control" id="kilometers" name="kilometers" type="number" min="0" max="2000000" step="1" placeholder="Ej. 65000" required />
+    <div class="invalid-feedback">Introduce un kilometraje válido (0 a 2.000.000 km).</div>
+</div>
+
+<div class="col">
+    <label class="form-label" for="seller">Vendedor</label>
+    <input class="form-control" id="seller" name="seller" type="text" minlength="2" maxlength="80" placeholder="Ej. Automóviles Gómez" required />
+    <div class="invalid-feedback">El vendedor debe tener entre 2 y 80 caracteres.</div>
+</div>
+
+<div class="col">
+    <label class="form-label" for="url">Enlace al anuncio original</label>
+    <input class="form-control" id="url" name="url" type="url" pattern="https?://.+" placeholder="https://..." required />
+    <div class="invalid-feedback">Introduce una URL válida que empiece por http:// o https://.</div>
+</div>
+
+<div class="col">
+    <label class="form-label" for="date">Fecha de publicación</label>
+    <input class="form-control" id="date" name="date" type="date" required />
+    <div class="invalid-feedback">Selecciona una fecha válida.</div>
+</div>
+
+<div class="col-md-12">
+    <label class="form-label" for="image">Imagen de la unidad (opcional)</label>
+    <input class="form-control" id="image" name="image" type="file" accept="image/jpeg,image/png,image/webp,image/gif" />
+    <div class="invalid-feedback">La imagen debe ser JPG, PNG, WEBP o GIF.</div>
+</div>
