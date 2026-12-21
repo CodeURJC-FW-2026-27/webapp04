@@ -70,6 +70,12 @@
     border-color: var(--ijam-dark);
 }
 
+/* Read only fields (like the lowest price of a vehicle with offers) are grey like the disabled ones,
+   so the user sees that they cannot be changed */
+.form-control[readonly] {
+    background-color: #e9ecef;
+}
+
 /* Vehicle cards (main page) */
 .vehicle-card,
 .offer-card {

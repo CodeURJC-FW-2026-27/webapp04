@@ -19,9 +19,12 @@ export async function addVehicle(vehicle) {
     return await vehicles.insertOne(vehicle); //Async function to add new vehicle
 }
 
+// Changes the fields sent in the vehicle form ($set keeps the rest, like the offers).
+// If the vehicle has offers, its lowest price is the one of the cheapest offer, not the one sent in the form
 export async function updateVehicle(id, vehicleData) {
-    // Async function to change the fields sent in the vehicle form ($set keeps the rest, like the offers)
-    return await vehicles.updateOne({ _id: new ObjectId(id) }, { $set: vehicleData });
+    const result = await vehicles.updateOne({ _id: new ObjectId(id) }, { $set: vehicleData });
+    await updateVehicleLowestPrice(id);
+    return result;
 }
 
 // Builds the MongoDB filter for the main page search, category and sidebar filters:

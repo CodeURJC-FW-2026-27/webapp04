@@ -350,6 +350,7 @@ router.get('/vehicle/:id/edit', async (req, res) => {
         pageTitle: 'Editar vehículo',
         editing: true,
         vehicleId: vehicle._id.toString(),
+        hasOffers: (vehicle.offers || []).length > 0, // Its lowest price is calculated from the offers, so it cannot be typed
         formAction: `/vehicle/${vehicle._id}/edit`,
         cancelUrl: `/vehicle/${vehicle._id}`,
         fuelOptions: formOptions(FUEL_LABELS, vehicle.fuelType),

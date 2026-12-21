@@ -44,11 +44,15 @@
                                             <div class="invalid-feedback">Introduce un año entero entre 1900 y 2026.</div>
                                         </div>
 
-                                        <!-- Lowest price among its offers (must be greater than 0) -->
+                                        <!-- Lowest price among its offers (must be greater than 0). When the vehicle has offers it is read only,
+                                             because the server calculates it from the cheapest one -->
                                         <div class="col-md-6">
                                             <label class="form-label" for="lowestPrice">Precio más bajo (€)</label>
-                                            <input class="form-control" id="lowestPrice" name="lowestPrice" type="number" placeholder="Ej. 20000" required min="1" value="{{lowestPrice}}" />
+                                            <input class="form-control" id="lowestPrice" name="lowestPrice" type="number" placeholder="Ej. 20000" required min="1" value="{{lowestPrice}}" {{#hasOffers}}readonly aria-describedby="lowestPriceHelp"{{/hasOffers}} />
                                             <div class="invalid-feedback">El precio debe ser un número mayor que 0.</div>
+                                            {{#hasOffers}}
+                                            <div class="form-text" id="lowestPriceHelp">Es el precio de la oferta más barata del vehículo, que se actualiza sola.</div>
+                                            {{/hasOffers}}
                                         </div>
 
                                         <!-- Fuel type (current value is preselected when editing) -->
