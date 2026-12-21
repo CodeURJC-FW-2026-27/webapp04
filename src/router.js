@@ -1,3 +1,12 @@
+/*
+ * Routes of the web (Express router), grouped in sections:
+ *   1. Shared helpers: texts of the stored values, select options, AJAX error answers and the message page
+ *   2. Main page: catalog with search, categories, filters and infinite scroll
+ *   3. Vehicles (main entity): create, edit, detail, delete and duplicate check
+ *   4. Offers (secondary entity, stored inside their vehicle): create, edit, delete and duplicate check
+ *   5. Images saved in the uploads folder
+ */
+
 import express from 'express';
 import multer from 'multer';
 import { findDuplicateVehicles, addVehicle, updateVehicle, getVehicle, getVehicles, countVehicles, deleteVehicle, addOfferToVehicle, updateOfferInVehicle, deleteOfferFromVehicle, UPLOADS_FOLDER, PAGE_SIZE } from './vehicles.js';
@@ -25,13 +34,12 @@ const upload = multer({
 const router = express.Router();
 export default router;
 
+// --- 1. Shared helpers ---
+
 // Texts shown to the user for the fuel and body type values stored in the database
 const FUEL_LABELS = { gasoline: 'Gasolina', diesel: 'Diésel', hybrid: 'Híbrido', electric: 'Eléctrico' };
 const BODY_LABELS = { suv: 'SUV', sedan: 'Berlina', compact: 'Compacto', coupe: 'Coupé' };
 const SITE_LABELS = { cochesnet: 'Coches.net', wallapop: 'Wallapop', milanuncios: 'Milanuncios', autoscout24: 'AutoScout24' };
-
-// Mileage limits offered in the main page filter
-const KILOMETER_LIMITS = [25000, 50000, 100000, 150000, 200000];
 
 // Adds to a vehicle the formatted texts that the views display
 function toVehicleView(vehicle) {
@@ -44,6 +52,50 @@ function toVehicleView(vehicle) {
         offersText: offersCount + (offersCount === 1 ? ' oferta' : ' ofertas')
     };
 }
+
+// Options of a select of a form, from the labels of its values (e.g. FUEL_LABELS in the vehicle form or SITE_LABELS in
+// the offer form), marking the value that is already chosen (when editing a vehicle)
+function formOptions(labels, selectedValue = '') {
+    return Object.entries(labels).map(([value, label]) => ({ value, label, selected: value === selectedValue }));
+}
+
+// Error answer for the AJAX requests made with public/js/ui.js (UI.fetchJSON / UI.request):
+// { error: 'Readable message' } and, for validation errors, { errors: { field: 'message' } }.
+// Successful answers send 200/201 with JSON, e.g. res.json({ redirect: '/vehicle/123' })
+export function sendJsonError(res, status, message, errors) {
+    const body = { error: message };
+    if (errors && Object.keys(errors).length > 0) {
+        body.errors = errors;
+    }
+    return res.status(status).json(body);
+}
+
+// Button of the message page. Every field is always set, so that Mustache does not take a missing one
+// from the outer context. The primary button is dark, the others are outlined
+function messageButton(url, text, icon = 'bi-arrow-left', primary = true) {
+    return { url, text, icon, primary };
+}
+
+// Shows the shared message page as a confirmation (green icon) with the buttons to continue
+function renderConfirmation(res, title, message, buttons) {
+    return res.render('message', { pageTitle: 'Confirmación', title, message, buttons });
+}
+
+// Shows the shared message page as an error (red icon) with a button to the page where the user can continue
+function renderError(res, status, message, redirectUrl, buttonText) {
+    return res.status(status).render('message', {
+        pageTitle: 'Error',
+        isError: true,
+        title: 'Ha ocurrido un error',
+        message,
+        buttons: [messageButton(redirectUrl, buttonText)]
+    });
+}
+
+// --- 2. Main page: catalog with search, categories, filters and infinite scroll ---
+
+// Mileage limits offered in the main page filter
+const KILOMETER_LIMITS = [25000, 50000, 100000, 150000, 200000];
 
 // Builds a main page URL that keeps the given search, category and filters (e.g. "/?search=golf&bodyType=compact")
 function catalogUrl(criteria) {
@@ -171,11 +223,7 @@ router.get('/vehicles', async (req, res) => {
     });
 });
 
-// Options of a select of a form, from the labels of its values (e.g. FUEL_LABELS in the vehicle form or SITE_LABELS in
-// the offer form), marking the value that is already chosen (when editing a vehicle)
-function formOptions(labels, selectedValue = '') {
-    return Object.entries(labels).map(([value, label]) => ({ value, label, selected: value === selectedValue }));
-}
+// --- 3. Vehicles (main entity) ---
 
 // New vehicle form (the same view is used to edit a vehicle)
 // It must be declared before '/vehicle/:id' so that "new" is not taken as an id
@@ -239,28 +287,6 @@ async function validateVehicleData(body, editedVehicleId = null) {
     }
 
     return errors;
-}
-
-// Button of the message page. Every field is always set, so that Mustache does not take a missing one
-// from the outer context. The primary button is dark, the others are outlined
-function messageButton(url, text, icon = 'bi-arrow-left', primary = true) {
-    return { url, text, icon, primary };
-}
-
-// Shows the shared message page as a confirmation (green icon) with the buttons to continue
-function renderConfirmation(res, title, message, buttons) {
-    return res.render('message', { pageTitle: 'Confirmación', title, message, buttons });
-}
-
-// Shows the shared message page as an error (red icon) with a button to the page where the user can continue
-function renderError(res, status, message, redirectUrl, buttonText) {
-    return res.status(status).render('message', {
-        pageTitle: 'Error',
-        isError: true,
-        title: 'Ha ocurrido un error',
-        message,
-        buttons: [messageButton(redirectUrl, buttonText)]
-    });
 }
 
 // Processes the vehicle form, both to create a vehicle (/vehicle/new) and to edit one (/vehicle/:id/edit),
@@ -366,38 +392,6 @@ router.get('/vehicle/:id/edit', async (req, res) => {
 // Edit vehicle: processed by the same code as creating a vehicle
 router.post('/vehicle/:id/edit', upload.single('image'), saveVehicleForm);
 
-// Finds an offer of a vehicle by its id (undefined if the vehicle does not have it)
-function findOffer(vehicle, offerId) {
-    return (vehicle?.offers || []).find(offer => offer._id.toString() === offerId);
-}
-
-// Adds to an offer the vehicle it belongs to and the formatted texts that the views display
-function toOfferView(offer, vehicleId) {
-    return {
-        ...offer,
-        vehicleId,
-        // Always set, so that Mustache does not use the vehicle image when the offer has no image
-        imageFilename: offer.imageFilename || null,
-        siteLabel: SITE_LABELS[offer.site] || offer.site,
-        priceText: Number(offer.price).toLocaleString('es-ES'),
-        kmText: Number(offer.kilometers).toLocaleString('es-ES')
-    };
-}
-
-// Answer of the routes that create and edit an offer: { html, lowestPriceText }, the card of the offer
-// (views/offer-cards.html) to show it in the page and the lowest price of the vehicle, which may have changed
-async function sendOfferCard(res, status, vehicleId, offerId) {
-    const vehicle = await getVehicle(vehicleId);
-    const offer = toOfferView(findOffer(vehicle, offerId), vehicleId);
-
-    res.render('offer-cards', { offers: [offer] }, (error, html) => {
-        if (error) {
-            return sendJsonError(res, 500, 'La oferta se ha guardado, pero no se ha podido mostrar.');
-        }
-        res.status(status).json({ html, lowestPriceText: toVehicleView(vehicle).priceText });
-    });
-}
-
 // Real-time AJAX duplicate check for vehicles, used by public/js/vehicle-form.js while the brand and model are typed.
 // Answers { duplicate: true } or { duplicate: false }. When editing, excludeId stops the vehicle from being its own duplicate
 router.get('/api/vehicles/check-duplicate', async (req, res) => {
@@ -442,6 +436,39 @@ router.post('/vehicle/:id/delete', async (req, res) => {
     res.json({ redirect: '/' });
 });
 
+// --- 4. Offers (secondary entity, stored inside their vehicle) ---
+
+// Finds an offer of a vehicle by its id (undefined if the vehicle does not have it)
+function findOffer(vehicle, offerId) {
+    return (vehicle?.offers || []).find(offer => offer._id.toString() === offerId);
+}
+
+// Adds to an offer the vehicle it belongs to and the formatted texts that the views display
+function toOfferView(offer, vehicleId) {
+    return {
+        ...offer,
+        vehicleId,
+        // Always set, so that Mustache does not use the vehicle image when the offer has no image
+        imageFilename: offer.imageFilename || null,
+        siteLabel: SITE_LABELS[offer.site] || offer.site,
+        priceText: Number(offer.price).toLocaleString('es-ES'),
+        kmText: Number(offer.kilometers).toLocaleString('es-ES')
+    };
+}
+
+// Answer of the routes that create and edit an offer: { html, lowestPriceText }, the card of the offer
+// (views/offer-cards.html) to show it in the page and the lowest price of the vehicle, which may have changed
+async function sendOfferCard(res, status, vehicleId, offerId) {
+    const vehicle = await getVehicle(vehicleId);
+    const offer = toOfferView(findOffer(vehicle, offerId), vehicleId);
+
+    res.render('offer-cards', { offers: [offer] }, (error, html) => {
+        if (error) {
+            return sendJsonError(res, 500, 'La oferta se ha guardado, pero no se ha podido mostrar.');
+        }
+        res.status(status).json({ html, lowestPriceText: toVehicleView(vehicle).priceText });
+    });
+}
 
 // Checks if a vehicle already has an offer with the same site, seller and price.
 // When editing, editedOfferId stops the offer from being reported as a duplicate of itself
@@ -539,26 +566,6 @@ router.post('/vehicle/:id/offers', upload.single('image'), async (req, res) => {
     await sendOfferCard(res, 201, req.params.id, offerId);
 });
 
-// Delete secondary entity (Offer) via AJAX. Answers { lowestPriceText }, the lowest price after deleting it
-router.post('/vehicle/:id/offers/:offerId/delete', async (req, res) => {
-    const vehicle = await getVehicle(req.params.id);
-    if (!vehicle) {
-        return sendJsonError(res, 404, 'El vehículo solicitado no existe.');
-    }
-
-    if (!findOffer(vehicle, req.params.offerId)) {
-        return sendJsonError(res, 404, 'La oferta que intentas borrar no existe.');
-    }
-
-    await deleteOfferFromVehicle(req.params.id, req.params.offerId);
-
-    // Reload vehicle to get the updated lowestPrice
-    const updatedVehicle = await getVehicle(req.params.id);
-
-    res.json({ lowestPriceText: toVehicleView(updatedVehicle).priceText });
-});
-
-
 // Process in-place edit for a specific offer (AJAX). Answers the updated card and the lowest price (sendOfferCard)
 router.post('/vehicle/:id/offers/:offerId/edit', upload.single('image'), async (req, res) => {
     const vehicle = await getVehicle(req.params.id);
@@ -585,6 +592,27 @@ router.post('/vehicle/:id/offers/:offerId/edit', upload.single('image'), async (
 
     await sendOfferCard(res, 200, req.params.id, req.params.offerId);
 });
+
+// Delete secondary entity (Offer) via AJAX. Answers { lowestPriceText }, the lowest price after deleting it
+router.post('/vehicle/:id/offers/:offerId/delete', async (req, res) => {
+    const vehicle = await getVehicle(req.params.id);
+    if (!vehicle) {
+        return sendJsonError(res, 404, 'El vehículo solicitado no existe.');
+    }
+
+    if (!findOffer(vehicle, req.params.offerId)) {
+        return sendJsonError(res, 404, 'La oferta que intentas borrar no existe.');
+    }
+
+    await deleteOfferFromVehicle(req.params.id, req.params.offerId);
+
+    // Reload vehicle to get the updated lowestPrice
+    const updatedVehicle = await getVehicle(req.params.id);
+
+    res.json({ lowestPriceText: toVehicleView(updatedVehicle).priceText });
+});
+
+// --- 5. Images saved in the uploads folder ---
 
 // Sends an image from the uploads folder (used for vehicle and offer images)
 function sendUploadedImage(res, imageFilename) {
@@ -615,14 +643,3 @@ router.get('/vehicle/:id/offers/:offerId/image', async (req, res) => {
 
     sendUploadedImage(res, offer?.imageFilename);
 });
-
-// Error answer for the AJAX requests made with public/js/ui.js (UI.fetchJSON / UI.request):
-// { error: 'Readable message' } and, for validation errors, { errors: { field: 'message' } }.
-// Successful answers send 200/201 with JSON, e.g. res.json({ redirect: '/vehicle/123' })
-export function sendJsonError(res, status, message, errors) {
-    const body = { error: message };
-    if (errors && Object.keys(errors).length > 0) {
-        body.errors = errors;
-    }
-    return res.status(status).json(body);
-}
