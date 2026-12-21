@@ -30,11 +30,11 @@
                                             <div class="invalid-feedback">La marca es obligatoria y debe comenzar por mayúscula.</div>
                                         </div>
 
-                                        <!-- Model (must start with a capital letter) -->
+                                        <!-- Model (must start with a capital letter or a number) -->
                                         <div class="col-md-6">
                                             <label class="form-label" for="model">Modelo</label>
-                                            <input class="form-control" id="model" name="model" type="text" placeholder="Ej. A3" required pattern="[A-ZÁÉÍÓÚÑ].*" value="{{model}}" />
-                                            <div class="invalid-feedback">El modelo es obligatorio y debe comenzar por mayúscula.</div>
+                                            <input class="form-control" id="model" name="model" type="text" placeholder="Ej. A3" required pattern="[A-ZÁÉÍÓÚÑ0-9].*" value="{{model}}" />
+                                            <div class="invalid-feedback">El modelo es obligatorio y debe comenzar por mayúscula o número.</div>
                                         </div>
 
                                         <!-- Model year (integer between 1900 and 2026) -->

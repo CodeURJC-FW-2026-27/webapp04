@@ -27,7 +27,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Validation rules constants
     const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
-    const CAPITAL_REGEX = /^[A-ZÁÉÍÓÚÑ]/;
+    const BRAND_REGEX = /^[A-ZÁÉÍÓÚÑ]/;
+    const MODEL_REGEX = /^[A-ZÁÉÍÓÚÑ0-9]/; // Some models are numbers (e.g. "Peugeot 3008")
     const excludeId = form.dataset.vehicleId || '';
 
     // Displays server or connection errors using the shared error modal from footer.html
@@ -58,7 +59,7 @@ document.addEventListener('DOMContentLoaded', () => {
     async function checkDuplicate() {
         const brand = brandInput.value.trim();
         const model = modelInput.value.trim();
-        if (!brand || !model || !CAPITAL_REGEX.test(brand) || !CAPITAL_REGEX.test(model)) {
+        if (!BRAND_REGEX.test(brand) || !MODEL_REGEX.test(model)) {
             return false;
         }
 
@@ -84,7 +85,7 @@ document.addEventListener('DOMContentLoaded', () => {
         let valid = true;
 
         const brand = brandInput.value.trim();
-        if (!brand || !CAPITAL_REGEX.test(brand)) {
+        if (!BRAND_REGEX.test(brand)) {
             setFieldState(brandInput, false, 'La marca es obligatoria y debe comenzar por mayúscula.');
             valid = false;
         } else {
@@ -92,8 +93,8 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         const model = modelInput.value.trim();
-        if (!model || !CAPITAL_REGEX.test(model)) {
-            setFieldState(modelInput, false, 'El modelo es obligatorio y debe comenzar por mayúscula.');
+        if (!MODEL_REGEX.test(model)) {
+            setFieldState(modelInput, false, 'El modelo es obligatorio y debe comenzar por mayúscula o número.');
             valid = false;
         } else {
             setFieldState(modelInput, true);

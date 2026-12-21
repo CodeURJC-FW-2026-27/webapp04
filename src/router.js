@@ -201,8 +201,8 @@ async function validateVehicleData(body, editedVehicleId = null) {
 
     if (!model || !model.trim()) {
         errors.model = 'El modelo es obligatorio.';
-    } else if (!/^[A-ZÁÉÍÓÚÑ]/.test(model.trim())) {
-        errors.model = 'El modelo debe comenzar con una letra mayúscula.';
+    } else if (!/^[A-ZÁÉÍÓÚÑ0-9]/.test(model.trim())) { // Some models are numbers (e.g. "Peugeot 3008")
+        errors.model = 'El modelo debe comenzar con una letra mayúscula o un número.';
     }
 
     if (!fuelType || !Object.hasOwn(FUEL_LABELS, fuelType)) {
