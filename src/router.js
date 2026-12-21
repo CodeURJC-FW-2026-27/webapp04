@@ -418,6 +418,7 @@ router.get('/vehicle/:id', async (req, res) => {
         pageTitle: `${vehicle.brand} ${vehicle.model}`,
         ...toVehicleView(vehicle),
         offers: (vehicle.offers || []).map(offer => toOfferView(offer, req.params.id)),
+        hasOffers: (vehicle.offers || []).length > 0,
         siteOptions: formOptions(SITE_LABELS)
     });
 });
@@ -568,14 +569,10 @@ router.post('/vehicle/:id/offers/:offerId/delete', async (req, res) => {
 
     await deleteOfferFromVehicle(req.params.id, req.params.offerId);
 
-    // Reload vehicle to get the updated lowestPrice and remaining offers count
+    // Reload vehicle to get the updated lowestPrice
     const updatedVehicle = await getVehicle(req.params.id);
 
-    res.json({
-        deletedId: req.params.offerId,
-        lowestPriceText: toVehicleView(updatedVehicle).priceText,
-        hasOffers: (updatedVehicle.offers || []).length > 0
-    });
+    res.json({ lowestPriceText: toVehicleView(updatedVehicle).priceText });
 });
 
 

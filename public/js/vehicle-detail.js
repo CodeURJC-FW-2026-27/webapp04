@@ -42,12 +42,19 @@
     const offersList = document.getElementById('offersList');
     const lowestPriceEl = document.getElementById('vehicleLowestPrice');
     const editOfferTemplate = document.getElementById('editOfferTemplate');
+    const noOffersAlert = document.getElementById('noOffersAlert');
 
     const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 
     // Shows the lowest price of the vehicle, which can change when its offers change
     function updateLowestPrice(priceText) {
         lowestPriceEl.textContent = `${priceText} €`;
+    }
+
+    // Shows the notice only when the vehicle has no offers
+    function updateNoOffersAlert() {
+        const hasOffers = offersList.querySelector('.offer-item') !== null;
+        noOffersAlert.classList.toggle('d-none', hasOffers);
     }
 
     function validateOfferForm(form) {
@@ -129,12 +136,8 @@
                 return;
             }
 
-            const noOffersAlert = document.getElementById('noOffersAlert');
-            if (noOffersAlert) {
-                noOffersAlert.remove();
-            }
-
             offersList.insertAdjacentHTML('beforeend', data.html);
+            updateNoOffersAlert();
             updateLowestPrice(data.lowestPriceText);
 
             offerForm.reset();
@@ -174,22 +177,9 @@
                 return;
             }
 
-            const offerItem = form.closest('.offer-item');
-            if (offerItem) {
-                offerItem.remove();
-            }
-
+            form.closest('.offer-item').remove();
+            updateNoOffersAlert();
             updateLowestPrice(data.lowestPriceText);
-
-            if (!data.hasOffers && !document.getElementById('noOffersAlert')) {
-                offersList.insertAdjacentHTML('beforeend', `
-                    <div id="noOffersAlert" class="col-12">
-                        <div class="alert alert-light border text-center py-4">
-                            Todavía no hay ofertas registradas para este vehículo. ¡Añade la primera abajo!
-                        </div>
-                    </div>
-                `);
-            }
         });
     }
 

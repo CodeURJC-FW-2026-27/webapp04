@@ -79,13 +79,12 @@
                         <!-- One card per offer, also used to send new and edited offers with AJAX-->
                         {{> offer-cards}}
 
-                        {{^offers}}
-                        <div class="col-12">
+                        <!-- Hidden while there are offers. public/js/vehicle-detail.js shows or hides it when they change -->
+                        <div id="noOffersAlert" class="col-12{{#hasOffers}} d-none{{/hasOffers}}">
                             <div class="alert alert-light border text-center py-4">
                                 Todavía no hay ofertas registradas para este vehículo. ¡Añade la primera abajo!
                             </div>
                         </div>
-                        {{/offers}}
                     </div>
 
                     <!-- Form that replaces the card of an offer while it is edited. public/js/vehicle-detail.js copies it and fills in the data -->
