@@ -365,6 +365,33 @@ function findOffer(vehicle, offerId) {
     return (vehicle?.offers || []).find(offer => offer._id.toString() === offerId);
 }
 
+// Adds to an offer the vehicle it belongs to and the formatted texts that the views display
+function toOfferView(offer, vehicleId) {
+    return {
+        ...offer,
+        vehicleId,
+        // Always set, so that Mustache does not use the vehicle image when the offer has no image
+        imageFilename: offer.imageFilename || null,
+        siteLabel: SITE_LABELS[offer.site] || offer.site,
+        priceText: Number(offer.price).toLocaleString('es-ES'),
+        kmText: Number(offer.kilometers).toLocaleString('es-ES')
+    };
+}
+
+// Answer of the routes that create and edit an offer: { html, lowestPriceText }, the card of the offer
+// (views/offer-cards.html) to show it in the page and the lowest price of the vehicle, which may have changed
+async function sendOfferCard(res, status, vehicleId, offerId) {
+    const vehicle = await getVehicle(vehicleId);
+    const offer = toOfferView(findOffer(vehicle, offerId), vehicleId);
+
+    res.render('offer-cards', { offers: [offer] }, (error, html) => {
+        if (error) {
+            return sendJsonError(res, 500, 'La oferta se ha guardado, pero no se ha podido mostrar.');
+        }
+        res.status(status).json({ html, lowestPriceText: toVehicleView(vehicle).priceText });
+    });
+}
+
 // Real-time AJAX duplicate check for vehicles
 router.get('/api/vehicles/check-duplicate', async (req, res) => {
     const brand = typeof req.query.brand === 'string' ? req.query.brand.trim() : '';
@@ -387,20 +414,10 @@ router.get('/vehicle/:id', async (req, res) => {
         return renderError(res, 404, 'El vehículo solicitado no existe o ha sido eliminado.', '/', 'Volver al catálogo');
     }
 
-    const formattedOffers = (vehicle.offers || []).map(offer => ({
-        ...offer,
-        vehicleId: vehicle._id.toString(),
-        // Always set, so that Mustache does not use the vehicle image when the offer has no image
-        imageFilename: offer.imageFilename || null,
-        siteLabel: SITE_LABELS[offer.site] || offer.site,
-        priceText: Number(offer.price).toLocaleString('es-ES'),
-        kmText: Number(offer.kilometers).toLocaleString('es-ES')
-    }));
-
     res.render('vehicle', {
         pageTitle: `${vehicle.brand} ${vehicle.model}`,
         ...toVehicleView(vehicle),
-        offers: formattedOffers
+        offers: (vehicle.offers || []).map(offer => toOfferView(offer, req.params.id))
     });
 });
 
@@ -532,32 +549,10 @@ router.post('/vehicle/:id/offers', upload.single('image'), async (req, res) => {
     }
 
     const offerData = buildOfferData(req.body, req.file ? req.file.filename : null);
-    await addOfferToVehicle(req.params.id, offerData);
+    const offerId = await addOfferToVehicle(req.params.id, offerData);
 
-    // Reload vehicle to get the newly generated offer _id and recalculated lowestPrice
-    const updatedVehicle = await getVehicle(req.params.id);
-    const offers = updatedVehicle.offers || [];
-    const created = offers[offers.length - 1];
-
-    res.status(201).json({
-        offer: {
-            _id: created._id.toString(),
-            vehicleId: req.params.id,
-            site: created.site,
-            siteLabel: SITE_LABELS[created.site] || created.site,
-            price: created.price,
-            priceText: Number(created.price).toLocaleString('es-ES'),
-            kilometers: created.kilometers,
-            kmText: Number(created.kilometers).toLocaleString('es-ES'),
-            seller: created.seller,
-            url: created.url,
-            date: created.date,
-            imageFilename: created.imageFilename || null
-        },
-        lowestPriceText: Number(updatedVehicle.lowestPrice).toLocaleString('es-ES')
-    });
+    await sendOfferCard(res, 201, req.params.id, offerId);
 });
-
 
 // Delete secondary entity (Offer) via AJAX
 router.post('/vehicle/:id/offers/:offerId/delete', async (req, res) => {
@@ -577,7 +572,7 @@ router.post('/vehicle/:id/offers/:offerId/delete', async (req, res) => {
 
     res.json({
         deletedId: req.params.offerId,
-        lowestPriceText: Number(updatedVehicle.lowestPrice).toLocaleString('es-ES'),
+        lowestPriceText: toVehicleView(updatedVehicle).priceText,
         hasOffers: (updatedVehicle.offers || []).length > 0
     });
 });
@@ -607,29 +602,8 @@ router.post('/vehicle/:id/offers/:offerId/edit', upload.single('image'), async (
     const updatedFields = buildOfferData(req.body, req.file ? req.file.filename : (existingOffer.imageFilename || null));
     await updateOfferInVehicle(req.params.id, req.params.offerId, updatedFields);
 
-    // Reload vehicle to get the updated offer and recalculated lowestPrice
-    const updatedVehicle = await getVehicle(req.params.id);
-    const updatedOffer = findOffer(updatedVehicle, req.params.offerId);
-
-    res.json({
-        offer: {
-            _id: updatedOffer._id.toString(),
-            vehicleId: req.params.id,
-            site: updatedOffer.site,
-            siteLabel: SITE_LABELS[updatedOffer.site] || updatedOffer.site,
-            price: updatedOffer.price,
-            priceText: Number(updatedOffer.price).toLocaleString('es-ES'),
-            kilometers: updatedOffer.kilometers,
-            kmText: Number(updatedOffer.kilometers).toLocaleString('es-ES'),
-            seller: updatedOffer.seller,
-            url: updatedOffer.url,
-            date: updatedOffer.date,
-            imageFilename: updatedOffer.imageFilename || null
-        },
-        lowestPriceText: Number(updatedVehicle.lowestPrice).toLocaleString('es-ES')
-    });
+    await sendOfferCard(res, 200, req.params.id, req.params.offerId);
 });
-
 
 // Sends an image from the uploads folder (used for vehicle and offer images)
 function sendUploadedImage(res, imageFilename) {

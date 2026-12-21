@@ -1,0 +1,45 @@
+{{! Cards of the offers of a vehicle. Used by vehicle.html and rendered alone, with only one offer, to send an offer created or edited with AJAX}}
+{{#offers}}
+<div class="col-lg-4 col-md-6 mb-4 offer-item"
+     data-offer-id="{{_id}}"
+     data-vehicle-id="{{vehicleId}}"
+     data-site="{{site}}"
+     data-price="{{price}}"
+     data-kilometers="{{kilometers}}"
+     data-seller="{{seller}}"
+     data-url="{{url}}"
+     data-date="{{date}}">
+    <div class="card offer-card h-100 shadow-sm border-0">
+        {{#imageFilename}}
+        <!-- The file name in the URL makes the browser load the new image when it is changed-->
+        <img src="/vehicle/{{vehicleId}}/offers/{{_id}}/image?v={{imageFilename}}" class="card-img-top" alt="Oferta en {{siteLabel}}" />
+        {{/imageFilename}}
+        <div class="card-header bg-white border-0 pt-3">
+            <div class="d-flex justify-content-between align-items-center">
+                <span class="badge bg-secondary">{{siteLabel}}</span>
+                <span class="h5 price mb-0 fw-bold">{{priceText}} €</span>
+            </div>
+        </div>
+        <div class="card-body">
+            <ul class="list-unstyled mb-3">
+                <li class="mb-2"><i class="bi bi-speedometer2 text-muted me-2"></i><strong>{{kmText}} km</strong></li>
+                <li class="mb-2"><i class="bi bi-building text-muted me-2"></i>{{seller}}</li>
+                <li class="mb-0"><i class="bi bi-calendar-event text-muted me-2"></i>Publicado el {{date}}</li>
+            </ul>
+        </div>
+        <div class="card-footer bg-white border-0 pb-3 d-flex justify-content-between align-items-center">
+            <a href="{{url}}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary">Ver anuncio</a>
+            <div class="d-flex gap-1">
+                <button type="button" class="btn btn-sm btn-outline-secondary edit-offer-btn" title="Editar oferta">
+                    <i class="bi bi-pencil"></i>
+                </button>
+                <form action="/vehicle/{{vehicleId}}/offers/{{_id}}/delete" method="post" class="m-0 delete-offer-form">
+                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Borrar oferta">
+                        <i class="bi bi-trash"></i>
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{{/offers}}

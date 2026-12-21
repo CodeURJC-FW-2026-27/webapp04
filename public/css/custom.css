@@ -88,6 +88,11 @@
     object-fit: cover;
 }
 
+.offer-card .card-img-top {
+    height: 180px;
+    object-fit: cover;
+}
+
 /* Prices */
 .price {
     color: var(--ijam-accent);

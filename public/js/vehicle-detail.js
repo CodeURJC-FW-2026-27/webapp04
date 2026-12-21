@@ -50,56 +50,10 @@
         return div.innerHTML;
     }
 
-    function renderOfferCardHtml(offer) {
-        const imageHtml = offer.imageFilename
-            ? `<img src="/vehicle/${escapeHtml(offer.vehicleId)}/offers/${escapeHtml(offer._id)}/image?v=${Date.now()}" class="card-img-top" alt="Oferta en ${escapeHtml(offer.siteLabel)}" style="height: 180px; object-fit: cover;" />`
-            : '';
-
-        return `
-            <div class="col-lg-4 col-md-6 mb-4 offer-item"
-                 data-offer-id="${escapeHtml(offer._id)}"
-                 data-vehicle-id="${escapeHtml(offer.vehicleId)}"
-                 data-site="${escapeHtml(offer.site)}"
-                 data-site-label="${escapeHtml(offer.siteLabel)}"
-                 data-price="${escapeHtml(offer.price)}"
-                 data-kilometers="${escapeHtml(offer.kilometers)}"
-                 data-seller="${escapeHtml(offer.seller)}"
-                 data-url="${escapeHtml(offer.url)}"
-                 data-date="${escapeHtml(offer.date)}"
-                 data-image-filename="${escapeHtml(offer.imageFilename || '')}">
-                <div class="card offer-card h-100 shadow-sm border-0">
-                    ${imageHtml}
-                    <div class="card-header bg-white border-0 pt-3">
-                        <div class="d-flex justify-content-between align-items-center">
-                            <span class="badge bg-secondary">${escapeHtml(offer.siteLabel)}</span>
-                            <span class="h5 price mb-0 fw-bold">${escapeHtml(offer.priceText)} €</span>
-                        </div>
-                    </div>
-                    <div class="card-body">
-                        <ul class="list-unstyled mb-3">
-                            <li class="mb-2"><i class="bi bi-speedometer2 text-muted me-2"></i><strong>${escapeHtml(offer.kmText)} km</strong></li>
-                            <li class="mb-2"><i class="bi bi-building text-muted me-2"></i>${escapeHtml(offer.seller)}</li>
-                            <li class="mb-0"><i class="bi bi-calendar-event text-muted me-2"></i>Publicado el ${escapeHtml(offer.date)}</li>
-                        </ul>
-                    </div>
-                    <div class="card-footer bg-white border-0 pb-3 d-flex justify-content-between align-items-center">
-                        <a href="${escapeHtml(offer.url)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary">Ver anuncio</a>
-                        <div class="d-flex gap-1">
-                            <button type="button" class="btn btn-sm btn-outline-secondary edit-offer-btn" title="Editar oferta">
-                                <i class="bi bi-pencil"></i>
-                            </button>
-                            <form action="/vehicle/${escapeHtml(offer.vehicleId)}/offers/${escapeHtml(offer._id)}/delete" method="post" class="m-0 delete-offer-form">
-                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Borrar oferta">
-                                    <i class="bi bi-trash"></i>
-                                </button>
-                            </form>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        `;
+    // Shows the lowest price of the vehicle, which can change when its offers change
+    function updateLowestPrice(priceText) {
+        lowestPriceEl.textContent = `${priceText} €`;
     }
-
 
     function validateOfferForm(form) {
         let valid = true;
@@ -176,7 +130,7 @@
                 loadingText: 'Creando...'
             });
 
-            if (!data || !data.offer) {
+            if (!data) {
                 return;
             }
 
@@ -185,11 +139,8 @@
                 noOffersAlert.remove();
             }
 
-            offersList.insertAdjacentHTML('beforeend', renderOfferCardHtml(data.offer));
-
-            if (lowestPriceEl && data.lowestPriceText) {
-                lowestPriceEl.textContent = `${data.lowestPriceText} €`;
-            }
+            offersList.insertAdjacentHTML('beforeend', data.html);
+            updateLowestPrice(data.lowestPriceText);
 
             offerForm.reset();
             offerForm.classList.remove('was-validated');
@@ -233,9 +184,7 @@
                 offerItem.remove();
             }
 
-            if (lowestPriceEl && data.lowestPriceText) {
-                lowestPriceEl.textContent = `${data.lowestPriceText} €`;
-            }
+            updateLowestPrice(data.lowestPriceText);
 
             if (!data.hasOffers && !document.getElementById('noOffersAlert')) {
                 offersList.insertAdjacentHTML('beforeend', `
@@ -388,15 +337,12 @@
                 loadingText: 'Guardando...'
             });
 
-            if (!data || !data.offer) {
+            if (!data) {
                 return;
             }
 
-            offerItem.outerHTML = renderOfferCardHtml(data.offer);
-
-            if (lowestPriceEl && data.lowestPriceText) {
-                lowestPriceEl.textContent = `${data.lowestPriceText} €`;
-            }
+            offerItem.outerHTML = data.html;
+            updateLowestPrice(data.lowestPriceText);
         });
     }
 

@@ -124,20 +124,20 @@ async function updateVehicleLowestPrice(vehicleId) {
     }
 }
 
-// Add a new embedded offer to a vehicle
+// Add a new embedded offer to a vehicle and return its id
 export async function addOfferToVehicle(vehicleId, offerData) {
     const newOffer = {
         _id: new ObjectId(),
         ...offerData
     };
 
-    const result = await vehicles.updateOne(
+    await vehicles.updateOne(
         { _id: new ObjectId(vehicleId) },
         { $push: { offers: newOffer } }
     );
 
     await updateVehicleLowestPrice(vehicleId);
-    return result;
+    return newOffer._id.toString();
 }
 
 // Update an existing embedded offer inside a vehicle
