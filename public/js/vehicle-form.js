@@ -29,6 +29,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
     const BRAND_REGEX = /^[A-ZÁÉÍÓÚÑ]/;
     const MODEL_REGEX = /^[A-ZÁÉÍÓÚÑ0-9]/; // Some models are numbers (e.g. "Peugeot 3008")
+    const DUPLICATE_CHECK_DELAY = 300; // Milliseconds without typing before asking the server
     const excludeId = form.dataset.vehicleId || '';
 
     // Displays server or connection errors using the shared error modal from footer.html
@@ -45,109 +46,115 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    // Applies Bootstrap validation classes (is-valid / is-invalid) and updates the feedback text
-    function setFieldState(input, isValid, message = '') {
-        input.classList.toggle('is-valid', isValid);
-        input.classList.toggle('is-invalid', !isValid);
-        const feedback = input.parentElement.querySelector('.invalid-feedback');
-        if (feedback && message) {
-            feedback.textContent = message;
+    // Shows an error under a field with the Bootstrap validation classes. Without error, the field is marked as right
+    function setFieldError(input, error) {
+        input.classList.toggle('is-valid', !error);
+        input.classList.toggle('is-invalid', Boolean(error));
+        if (error) {
+            input.parentElement.querySelector('.invalid-feedback').textContent = error;
         }
     }
 
-    // Checks against the server via AJAX whether a vehicle with the same brand and model already exists
+    // Last vehicle (brand and model) that already exists according to the server
+    let duplicateName = null;
+
+    function getVehicleName() {
+        return `${brandInput.value.trim()} ${modelInput.value.trim()}`;
+    }
+
+    function getModelError(model) {
+        if (!MODEL_REGEX.test(model)) {
+            return 'El modelo es obligatorio y debe comenzar por mayúscula o número.';
+        }
+        return getVehicleName() === duplicateName ? 'Ya existe un vehículo con esa marca y modelo.' : '';
+    }
+
+    function getYearError(value) {
+        const year = Number(value);
+        return Number.isInteger(year) && year >= 1900 && year <= 2026 ? '' : 'Introduce un año entero entre 1900 y 2026.';
+    }
+
+    // Validation rule of each field: gets its value and returns the error to show ('' if the value is right)
+    const fieldRules = new Map([
+        [brandInput, brand => BRAND_REGEX.test(brand) ? '' : 'La marca es obligatoria y debe comenzar por mayúscula.'],
+        [modelInput, getModelError],
+        [yearInput, getYearError],
+        [priceInput, price => Number(price) > 0 ? '' : 'El precio debe ser un número mayor que 0.'],
+        [fuelInput, fuelType => fuelType ? '' : 'Selecciona un tipo de combustible.'],
+        [bodyInput, bodyType => bodyType ? '' : 'Selecciona un tipo de carrocería.'],
+        [descInput, text => text.length >= 10 && text.length <= 300 ? '' : 'La descripción debe tener entre 10 y 300 caracteres.']
+    ]);
+
+    // Checks one field, shows its error under it and returns whether it is right
+    function validateField(input) {
+        const error = fieldRules.get(input)(input.value.trim());
+        setFieldError(input, error);
+        return !error;
+    }
+
+    // Asks the server (AJAX) if another vehicle has the same brand and model, and shows the error under the model
     async function checkDuplicate() {
         const brand = brandInput.value.trim();
         const model = modelInput.value.trim();
         if (!BRAND_REGEX.test(brand) || !MODEL_REGEX.test(model)) {
-            return false;
+            return;
         }
 
+        const vehicleName = getVehicleName();
         const params = new URLSearchParams({ brand, model });
         if (excludeId) params.append('excludeId', excludeId);
 
         try {
             const res = await fetch(`/api/vehicles/check-duplicate?${params}`);
-            if (!res.ok) return false;
             const data = await res.json();
             if (data.duplicate) {
-                setFieldState(modelInput, false, 'Ya existe un vehículo con esa marca y modelo.');
-                return true;
+                duplicateName = vehicleName;
+                validateField(modelInput);
             }
-            return false;
         } catch {
+            // The server checks it again when the form is sent, so the user can continue
+        }
+    }
+
+    // Checks the whole form before sending it
+    async function validateForm() {
+        // Every field is checked, not only until the first wrong one, so all the errors are shown at once
+        const results = [...fieldRules.keys()].map(validateField);
+        if (results.includes(false)) {
             return false;
         }
+        await checkDuplicate();
+        return validateField(modelInput);
     }
 
-    // Runs all client-side validation rules and the real-time duplicate check before submitting
-    async function validateForm() {
-        let valid = true;
-
-        const brand = brandInput.value.trim();
-        if (!BRAND_REGEX.test(brand)) {
-            setFieldState(brandInput, false, 'La marca es obligatoria y debe comenzar por mayúscula.');
-            valid = false;
-        } else {
-            setFieldState(brandInput, true);
-        }
-
-        const model = modelInput.value.trim();
-        if (!MODEL_REGEX.test(model)) {
-            setFieldState(modelInput, false, 'El modelo es obligatorio y debe comenzar por mayúscula o número.');
-            valid = false;
-        } else {
-            setFieldState(modelInput, true);
-        }
-
-        const year = Number(yearInput.value);
-        if (!yearInput.value || !Number.isInteger(year) || year < 1900 || year > 2026) {
-            setFieldState(yearInput, false, 'Introduce un año entero entre 1900 y 2026.');
-            valid = false;
-        } else {
-            setFieldState(yearInput, true);
-        }
-
-        const price = Number(priceInput.value);
-        if (!priceInput.value || isNaN(price) || price <= 0) {
-            setFieldState(priceInput, false, 'El precio debe ser un número mayor que 0.');
-            valid = false;
-        } else {
-            setFieldState(priceInput, true);
-        }
-
-        if (!fuelInput.value) {
-            setFieldState(fuelInput, false, 'Selecciona un tipo de combustible.');
-            valid = false;
-        } else {
-            setFieldState(fuelInput, true);
-        }
-
-        if (!bodyInput.value) {
-            setFieldState(bodyInput, false, 'Selecciona un tipo de carrocería.');
-            valid = false;
-        } else {
-            setFieldState(bodyInput, true);
-        }
-
-        const descLen = descInput.value.trim().length;
-        if (descLen < 10 || descLen > 300) {
-            setFieldState(descInput, false, 'La descripción debe tener entre 10 y 300 caracteres.');
-            valid = false;
-        } else {
-            setFieldState(descInput, true);
-        }
-
-        if (valid && await checkDuplicate()) {
-            valid = false;
-        }
-
-        return valid;
+    // Real-time validation: each field is checked when leaving it and, if it was wrong, while it is being corrected
+    for (const input of fieldRules.keys()) {
+        input.addEventListener('blur', (event) => {
+            // Not when a button is clicked: the new error would move it before the click ends and the click would be lost
+            if (!event.relatedTarget?.matches('.btn')) {
+                validateField(input);
+            }
+        });
+        input.addEventListener('input', () => {
+            if (input.classList.contains('is-invalid')) {
+                validateField(input);
+            }
+        });
     }
 
-    // Trigger real-time duplicate validation when leaving the brand or model fields
-    brandInput.addEventListener('blur', checkDuplicate);
-    modelInput.addEventListener('blur', checkDuplicate);
+    // The brand and the model are also checked while typing. The server is asked when the user stops for a moment,
+    // not on every key
+    let duplicateTimer;
+    for (const input of [brandInput, modelInput]) {
+        input.addEventListener('input', () => {
+            validateField(input);
+            if (modelInput.value) {
+                validateField(modelInput); // Changing the brand can also solve a duplicate
+            }
+            clearTimeout(duplicateTimer);
+            duplicateTimer = setTimeout(checkDuplicate, DUPLICATE_CHECK_DELAY);
+        });
+    }
 
     // Validates the selected image format and renders a live preview using FileReader
     function handleFile(file) {
@@ -249,7 +256,7 @@ document.addEventListener('DOMContentLoaded', () => {
                             imageError.textContent = message;
                             imageError.classList.remove('d-none');
                         } else if (fieldMap[field]) {
-                            setFieldState(fieldMap[field], false, message);
+                            setFieldError(fieldMap[field], message);
                         }
                     }
                 }
