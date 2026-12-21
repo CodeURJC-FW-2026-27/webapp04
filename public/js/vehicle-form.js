@@ -1,3 +1,9 @@
+/*
+ * Vehicle form (views/new-vehicle.html), used to create and to edit a vehicle:
+ * real-time validation of each field with the Bootstrap classes is-valid / is-invalid, AJAX duplicate check of the
+ * brand and model, image chosen or dropped with its preview, and AJAX submit with a spinner.
+ * Uses UI from public/js/ui.js (loaded in footer.html).
+ */
 document.addEventListener('DOMContentLoaded', () => {
     const form = document.getElementById('vehicleForm');
     if (!form) return;
@@ -41,10 +47,12 @@ document.addEventListener('DOMContentLoaded', () => {
     // Last vehicle (brand and model) that already exists according to the server
     let duplicateName = null;
 
+    // Brand and model as one text, e.g. "Seat Ibiza"
     function getVehicleName() {
         return `${brandInput.value.trim()} ${modelInput.value.trim()}`;
     }
 
+    // The model must start with a capital letter or a number, and the vehicle must not exist already
     function getModelError(model) {
         if (!MODEL_REGEX.test(model)) {
             return 'El modelo es obligatorio y debe comenzar por mayúscula o número.';
@@ -52,6 +60,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return getVehicleName() === duplicateName ? 'Ya existe un vehículo con esa marca y modelo.' : '';
     }
 
+    // The year must be a whole number between 1900 and 2026
     function getYearError(value) {
         const year = Number(value);
         return Number.isInteger(year) && year >= 1900 && year <= 2026 ? '' : 'Introduce un año entero entre 1900 y 2026.';

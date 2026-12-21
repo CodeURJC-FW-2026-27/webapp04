@@ -74,7 +74,9 @@
         setFieldError(input, isWrongImage ? IMAGE_ERROR : '');
     }
 
-    // Checks all the fields and shows their errors
+    // Checks all the fields and shows their errors: with the was-validated class, Bootstrap shows in red every field
+    // that is :invalid, which means that it breaks a rule of its HTML attributes (required, min, pattern...)
+    // or has an error set with setCustomValidity. checkValidity returns false if any field is :invalid
     function validateOfferForm(form) {
         form.querySelectorAll('[name]').forEach(validateField);
         form.classList.add('was-validated');
@@ -132,7 +134,8 @@
     // --- Create Offer (the new card is added to the list without reloading the page) ---
     if (offerForm && offersList) {
         offerForm.addEventListener('input', handleOfferInput);
-        offersList.addEventListener('input', handleOfferInput); // Edit forms
+        // Edit forms: they are created later, so the event is listened in the list that contains them (event delegation)
+        offersList.addEventListener('input', handleOfferInput);
 
         offerForm.addEventListener('submit', async (event) => {
             event.preventDefault();
@@ -215,6 +218,7 @@
         offerItem.append(editCard);
     }
 
+    // Removes the edit form (the last element of the offer) and shows the card of the offer again
     function closeEditForm(offerItem) {
         offerItem.lastElementChild.remove();
         offerItem.querySelector('.offer-card').classList.remove('d-none');

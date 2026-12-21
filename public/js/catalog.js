@@ -18,10 +18,12 @@
     let hasMore = grid.dataset.hasMore === 'true';
     let loading = false;
 
+    // Whether the end of the grid is less than LOAD_DISTANCE pixels below the bottom of the screen
     function isNearEnd() {
         return grid.getBoundingClientRect().bottom - window.innerHeight < LOAD_DISTANCE;
     }
 
+    // Asks the server for the next page ({ html, hasMore }) and adds its cards at the end of the grid
     async function loadNextPage() {
         // Only one request at a time, and none when there are no more pages
         if (loading || !hasMore) {
@@ -50,6 +52,7 @@
         }
     }
 
+    // Called every time the user scrolls or the window changes its size
     function loadIfNearEnd() {
         if (isNearEnd()) {
             loadNextPage();

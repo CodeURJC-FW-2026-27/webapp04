@@ -9,7 +9,9 @@ const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 const IMAGE_FORMAT_ERROR = 'La imagen debe estar en formato JPG, PNG, WEBP o GIF.';
 
 // Saves the images sent in the vehicle and offer forms into the uploads folder.
-// Files in other formats are not saved, and req.imageRejected lets the routes show the error
+// Files in other formats are not saved, and req.imageRejected lets the routes show the error.
+// A route with upload.single('image') gets the file of the "image" field in req.file (req.file.filename is its name
+// in the uploads folder) and the other fields of the form in req.body
 const upload = multer({
     dest: UPLOADS_FOLDER,
     fileFilter: (req, file, callback) => {
@@ -19,6 +21,7 @@ const upload = multer({
     }
 });
 
+// Routes of the web, added to the app in app.js
 const router = express.Router();
 export default router;
 
@@ -168,7 +171,8 @@ router.get('/vehicles', async (req, res) => {
     });
 });
 
-// Options of a select in the vehicle form, marking the value the vehicle already has (when editing)
+// Options of a select of a form, from the labels of its values (e.g. FUEL_LABELS in the vehicle form or SITE_LABELS in
+// the offer form), marking the value that is already chosen (when editing a vehicle)
 function formOptions(labels, selectedValue = '') {
     return Object.entries(labels).map(([value, label]) => ({ value, label, selected: value === selectedValue }));
 }
@@ -336,6 +340,7 @@ async function saveVehicleForm(req, res) {
         ]);
 }
 
+// Create vehicle: multer reads the image and the fields of the form, and saveVehicleForm processes them
 router.post('/vehicle/new', upload.single('image'), saveVehicleForm);
 
 // Edit vehicle form: the same view as the new vehicle form, filled with the current data
@@ -393,7 +398,8 @@ async function sendOfferCard(res, status, vehicleId, offerId) {
     });
 }
 
-// Real-time AJAX duplicate check for vehicles
+// Real-time AJAX duplicate check for vehicles, used by public/js/vehicle-form.js while the brand and model are typed.
+// Answers { duplicate: true } or { duplicate: false }. When editing, excludeId stops the vehicle from being its own duplicate
 router.get('/api/vehicles/check-duplicate', async (req, res) => {
     const brand = typeof req.query.brand === 'string' ? req.query.brand.trim() : '';
     const model = typeof req.query.model === 'string' ? req.query.model.trim() : '';
@@ -408,7 +414,7 @@ router.get('/api/vehicles/check-duplicate', async (req, res) => {
     res.json({ duplicate });
 });
 
-// Vehicle detail page
+// Vehicle detail page, with its offers and the form to add a new one
 router.get('/vehicle/:id', async (req, res) => {
     const vehicle = await getVehicle(req.params.id);
     if (!vehicle) {
@@ -500,7 +506,8 @@ function buildOfferData(body, imageFilename) {
     };
 }
 
-// Real-time AJAX duplicate check for offers (same site, seller and price on the same vehicle)
+// Real-time AJAX duplicate check for offers (same site, seller and price on the same vehicle), used by
+// public/js/vehicle-detail.js before sending an offer form. Answers { duplicate: true } or { duplicate: false }
 router.get('/vehicle/:id/offers/check-duplicate', async (req, res) => {
     const vehicle = await getVehicle(req.params.id);
     if (!vehicle) {
@@ -511,7 +518,7 @@ router.get('/vehicle/:id/offers/check-duplicate', async (req, res) => {
     res.json({ duplicate });
 });
 
-// Create secondary entity (Offer) via AJAX
+// Create secondary entity (Offer) via AJAX. Answers the card of the new offer and the new lowest price (sendOfferCard)
 router.post('/vehicle/:id/offers', upload.single('image'), async (req, res) => {
     const vehicle = await getVehicle(req.params.id);
     if (!vehicle) {
@@ -532,7 +539,7 @@ router.post('/vehicle/:id/offers', upload.single('image'), async (req, res) => {
     await sendOfferCard(res, 201, req.params.id, offerId);
 });
 
-// Delete secondary entity (Offer) via AJAX
+// Delete secondary entity (Offer) via AJAX. Answers { lowestPriceText }, the lowest price after deleting it
 router.post('/vehicle/:id/offers/:offerId/delete', async (req, res) => {
     const vehicle = await getVehicle(req.params.id);
     if (!vehicle) {
@@ -552,7 +559,7 @@ router.post('/vehicle/:id/offers/:offerId/delete', async (req, res) => {
 });
 
 
-// Process in-place edit for a specific offer (AJAX)
+// Process in-place edit for a specific offer (AJAX). Answers the updated card and the lowest price (sendOfferCard)
 router.post('/vehicle/:id/offers/:offerId/edit', upload.single('image'), async (req, res) => {
     const vehicle = await getVehicle(req.params.id);
     if (!vehicle) {
