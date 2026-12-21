@@ -36,15 +36,16 @@
         });
     }
 
-    // --- Create Offer (Client validation + AJAX duplicate check + DOM insert) ---
+    // --- Offer forms: create and edit (client validation + AJAX duplicate check + spinner) ---
     const offerForm = document.getElementById('offerForm');
-    const createOfferBtn = document.getElementById('createOfferBtn');
     const offersList = document.getElementById('offersList');
     const lowestPriceEl = document.getElementById('vehicleLowestPrice');
     const editOfferTemplate = document.getElementById('editOfferTemplate');
     const noOffersAlert = document.getElementById('noOffersAlert');
 
     const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+    const IMAGE_ERROR = 'La imagen debe ser JPG, PNG, WEBP o GIF.';
+    const DUPLICATE_ERROR = 'Ya existe una oferta idéntica (mismo portal, vendedor y precio) para este vehículo.';
 
     // Shows the lowest price of the vehicle, which can change when its offers change
     function updateLowestPrice(priceText) {
@@ -57,81 +58,86 @@
         noOffersAlert.classList.toggle('d-none', hasOffers);
     }
 
+    // The rules of the offer fields are in their HTML attributes and the text of each error is under the field
+    // (views/offer-fields.html). This function shows another error there, or goes back to those rules ('')
+    function setFieldError(input, error) {
+        const feedback = input.parentElement.querySelector('.invalid-feedback');
+        feedback.dataset.defaultText ??= feedback.textContent;
+        feedback.textContent = error || feedback.dataset.defaultText;
+        input.setCustomValidity(error);
+    }
+
+    // Checks a field again, which also removes the error it had from the server.
+    // The type of the image is the only rule that the HTML attributes cannot check
+    function validateField(input) {
+        const isWrongImage = input.type === 'file' && input.files.length > 0 && !ALLOWED_IMAGE_TYPES.includes(input.files[0].type);
+        setFieldError(input, isWrongImage ? IMAGE_ERROR : '');
+    }
+
+    // Checks all the fields and shows their errors
     function validateOfferForm(form) {
-        let valid = true;
-        const imageInput = form.querySelector('[name="image"]');
-        const urlInput = form.querySelector('[name="url"]');
-        const sellerInput = form.querySelector('[name="seller"]');
-
-        if (sellerInput) {
-            const len = sellerInput.value.trim().length;
-            sellerInput.setCustomValidity(len >= 2 && len <= 80 ? '' : 'Invalid seller');
-        }
-
-        if (urlInput && urlInput.value) {
-            try {
-                const parsed = new URL(urlInput.value.trim());
-                const ok = parsed.protocol === 'http:' || parsed.protocol === 'https:';
-                urlInput.setCustomValidity(ok ? '' : 'Invalid URL');
-            } catch {
-                urlInput.setCustomValidity('Invalid URL');
-            }
-        } else if (urlInput) {
-            urlInput.setCustomValidity('');
-        }
-
-        if (imageInput && imageInput.files.length > 0) {
-            const ok = ALLOWED_IMAGE_TYPES.includes(imageInput.files[0].type);
-            imageInput.setCustomValidity(ok ? '' : 'Invalid image');
-        } else if (imageInput) {
-            imageInput.setCustomValidity('');
-        }
-
-        if (!form.checkValidity()) {
-            valid = false;
-        }
+        form.querySelectorAll('[name]').forEach(validateField);
         form.classList.add('was-validated');
-        return valid;
+        return form.checkValidity();
     }
 
-    async function checkDuplicateOffer(vehicleId, site, seller, price, excludeId = '') {
-        const params = new URLSearchParams({ site, seller, price });
-        if (excludeId) params.set('excludeId', excludeId);
-        const data = await UI.fetchJSON(`/vehicle/${vehicleId}/offers/check-duplicate?${params.toString()}`);
-        return Boolean(data && data.duplicate);
+    // Asks the server (AJAX) if the vehicle has another offer with the same site, seller and price
+    async function isDuplicateOffer(form) {
+        const { vehicleId, offerId = '' } = form.dataset;
+        const params = new URLSearchParams({
+            site: form.elements.site.value,
+            seller: form.elements.seller.value,
+            price: form.elements.price.value,
+            excludeId: offerId
+        });
+        const { duplicate } = await UI.fetchJSON(`/vehicle/${vehicleId}/offers/check-duplicate?${params}`);
+        return duplicate;
     }
 
-    if (offerForm && createOfferBtn && offersList) {
+    // Checks an offer form and sends it with AJAX. Creating and editing an offer use it, so both show the same errors.
+    // Returns the answer of the server, or null if the offer has not been saved
+    async function sendOfferForm(form, loadingText) {
+        if (!validateOfferForm(form)) {
+            return null;
+        }
+
+        // The button is disabled from the beginning, so a double click does not send the offer twice
+        const submitBtn = form.querySelector('[type="submit"]');
+        UI.showSpinner(submitBtn, loadingText);
+        try {
+            if (await isDuplicateOffer(form)) {
+                setFieldError(form.elements.seller, DUPLICATE_ERROR);
+                return null;
+            }
+            return await UI.fetchJSON(form.action, { method: 'POST', body: new FormData(form) });
+        } catch (error) {
+            // Errors of each field found by the server ({ field: 'message' })
+            for (const [field, message] of Object.entries(error.errors ?? {})) {
+                setFieldError(form.elements[field], message);
+            }
+            UI.handleError(error);
+            return null;
+        } finally {
+            UI.hideSpinner(submitBtn);
+        }
+    }
+
+    // While the user corrects a field, its error is updated
+    function handleOfferInput(event) {
+        const { form } = event.target;
+        validateField(event.target);
+        validateField(form.elements.seller); // Changing the site or the price can also solve a duplicate
+    }
+
+    // --- Create Offer (the new card is added to the list without reloading the page) ---
+    if (offerForm && offersList) {
+        offerForm.addEventListener('input', handleOfferInput);
+        offersList.addEventListener('input', handleOfferInput); // Edit forms
+
         offerForm.addEventListener('submit', async (event) => {
             event.preventDefault();
 
-            if (!validateOfferForm(offerForm)) {
-                return;
-            }
-
-            const vehicleId = offerForm.dataset.vehicleId;
-            const site = offerForm.site.value;
-            const seller = offerForm.seller.value.trim();
-            const price = offerForm.price.value;
-
-            try {
-                const isDuplicate = await checkDuplicateOffer(vehicleId, site, seller, price);
-                if (isDuplicate) {
-                    UI.showError('Ya existe una oferta idéntica (mismo portal, vendedor y precio) para este vehículo.');
-                    return;
-                }
-            } catch (error) {
-                UI.handleError(error);
-                return;
-            }
-
-            const formData = new FormData(offerForm);
-            const data = await UI.request(createOfferBtn, offerForm.action, {
-                method: 'POST',
-                body: formData,
-                loadingText: 'Creando...'
-            });
-
+            const data = await sendOfferForm(offerForm, 'Creando...');
             if (!data) {
                 return;
             }
@@ -194,6 +200,7 @@
         const form = editCard.querySelector('.edit-offer-form');
 
         form.action = `/vehicle/${vehicleId}/offers/${offerId}/edit`;
+        Object.assign(form.dataset, { vehicleId, offerId });
         for (const field of EDITABLE_FIELDS) {
             form.elements[field].value = offerItem.dataset[field];
         }
@@ -233,36 +240,8 @@
 
             event.preventDefault();
 
-            if (!validateOfferForm(form)) {
-                return;
-            }
-
             const offerItem = form.closest('.offer-item');
-            const vehicleId = offerItem.dataset.vehicleId;
-            const offerId = offerItem.dataset.offerId;
-            const site = form.site.value;
-            const seller = form.seller.value.trim();
-            const price = form.price.value;
-
-            try {
-                const isDuplicate = await checkDuplicateOffer(vehicleId, site, seller, price, offerId);
-                if (isDuplicate) {
-                    UI.showError('Ya existe otra oferta idéntica (mismo portal, vendedor y precio) para este vehículo.');
-                    return;
-                }
-            } catch (error) {
-                UI.handleError(error);
-                return;
-            }
-
-            const saveBtn = form.querySelector('.save-edit-offer-btn');
-            const formData = new FormData(form);
-            const data = await UI.request(saveBtn, form.action, {
-                method: 'POST',
-                body: formData,
-                loadingText: 'Guardando...'
-            });
-
+            const data = await sendOfferForm(form, 'Guardando...');
             if (!data) {
                 return;
             }
@@ -271,6 +250,4 @@
             updateLowestPrice(data.lowestPriceText);
         });
     }
-
-
 })();

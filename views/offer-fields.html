@@ -24,7 +24,8 @@
 
 <div class="col">
     <label class="form-label" for="seller">Vendedor</label>
-    <input class="form-control" id="seller" name="seller" type="text" minlength="2" maxlength="80" placeholder="Ej. Automóviles Gómez" required />
+    {{! The pattern asks for at least 2 characters that are not spaces, like the server }}
+    <input class="form-control" id="seller" name="seller" type="text" pattern=".*\S.*\S.*" maxlength="80" placeholder="Ej. Automóviles Gómez" required />
     <div class="invalid-feedback">El vendedor debe tener entre 2 y 80 caracteres.</div>
 </div>
 
@@ -43,5 +44,6 @@
 <div class="col-md-12">
     <label class="form-label" for="image">Imagen de la unidad (opcional)</label>
     <input class="form-control" id="image" name="image" type="file" accept="image/jpeg,image/png,image/webp,image/gif" />
-    <div class="invalid-feedback">La imagen debe ser JPG, PNG, WEBP o GIF.</div>
+    {{! The format is checked in public/js/vehicle-detail.js, which writes the error }}
+    <div class="invalid-feedback"></div>
 </div>

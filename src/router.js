@@ -436,61 +436,50 @@ router.post('/vehicle/:id/delete', async (req, res) => {
 });
 
 
-// Server-side validation helper for secondary entity (offers)
-function validateOfferData(body, existingOffers = [], currentOfferId = null) {
+// Checks if a vehicle already has an offer with the same site, seller and price.
+// When editing, editedOfferId stops the offer from being reported as a duplicate of itself
+function isDuplicateOffer(offers, { site, seller, price }, editedOfferId = null) {
+    const normalizedSeller = String(seller).trim().toLowerCase();
+    return offers.some(offer =>
+        offer._id.toString() !== editedOfferId &&
+        offer.site === site &&
+        offer.seller.trim().toLowerCase() === normalizedSeller &&
+        offer.price === Number(price)
+    );
+}
+
+// Checks the data sent in the offer form and returns the errors of each field ({ field: 'message' })
+function validateOfferData(body, existingOffers = [], editedOfferId = null) {
     const { site, price, kilometers, seller, url, date } = body;
-    const errors = [];
+    const errors = {};
 
-    if (!site || !price || !kilometers || !seller || !url || !date) {
-        errors.push('Todos los campos obligatorios deben estar rellenos.');
-    }
-
-    if (site && !Object.hasOwn(SITE_LABELS, site)) {
-        errors.push('La página de origen seleccionada no es válida.');
+    if (!site || !Object.hasOwn(SITE_LABELS, site)) {
+        errors.site = 'La página de origen seleccionada no es válida.';
     }
 
     const numPrice = Number(price);
-    if (isNaN(numPrice) || numPrice <= 0 || numPrice > 1000000) {
-        errors.push('El precio debe ser un número válido mayor que 0.');
+    if (!price || isNaN(numPrice) || numPrice <= 0 || numPrice > 1000000) {
+        errors.price = 'El precio debe ser un número válido entre 1 y 1.000.000 €.';
     }
 
     const numKm = Number(kilometers);
-    if (isNaN(numKm) || numKm < 0 || numKm > 2000000) {
-        errors.push('El kilometraje debe ser un número válido igual o mayor que 0.');
+    if (!kilometers || isNaN(numKm) || numKm < 0 || numKm > 2000000) {
+        errors.kilometers = 'El kilometraje debe ser un número válido entre 0 y 2.000.000 km.';
     }
 
-    if (seller && (seller.trim().length < 2 || seller.trim().length > 80)) {
-        errors.push('El nombre del vendedor debe tener entre 2 y 80 caracteres.');
+    if (!seller || seller.trim().length < 2 || seller.trim().length > 80) {
+        errors.seller = 'El nombre del vendedor debe tener entre 2 y 80 caracteres.';
+    } else if (isDuplicateOffer(existingOffers, body, editedOfferId)) {
+        errors.seller = 'Ya existe una oferta idéntica (mismo portal, vendedor y precio) para este vehículo.';
     }
 
-    if (url) {
-        try {
-            // Only web links are allowed: a "javascript:" link would run code when "Ver anuncio" is clicked
-            const protocol = new URL(url).protocol;
-            if (protocol !== 'http:' && protocol !== 'https:') {
-                errors.push('El enlace al anuncio original debe empezar por http:// o https://.');
-            }
-        } catch {
-            errors.push('El enlace al anuncio original no tiene un formato de URL válido.');
-        }
+    // Only web links are allowed: a "javascript:" link would run code when "Ver anuncio" is clicked
+    if (!url || !/^https?:\/\/.+/.test(url.trim()) || !URL.canParse(url)) {
+        errors.url = 'El enlace al anuncio original debe ser una URL válida que empiece por http:// o https://.';
     }
 
-    if (date && isNaN(Date.parse(date))) {
-        errors.push('La fecha de publicación no es válida.');
-    }
-
-    // Check duplicate offer (same site, seller and price on the same vehicle)
-    const isDuplicate = existingOffers.some(offer => {
-        if (currentOfferId && offer._id.toString() === currentOfferId) return false;
-        return (
-            offer.site === site &&
-            offer.seller.trim().toLowerCase() === (seller || '').trim().toLowerCase() &&
-            Number(offer.price) === numPrice
-        );
-    });
-
-    if (isDuplicate) {
-        errors.push('Ya existe una oferta idéntica (mismo portal, vendedor y precio) para este vehículo.');
+    if (!date || isNaN(Date.parse(date))) {
+        errors.date = 'La fecha de publicación no es válida.';
     }
 
     return errors;
@@ -510,7 +499,6 @@ function buildOfferData(body, imageFilename) {
     };
 }
 
-// Create secondary entity (Offer)
 // Real-time AJAX duplicate check for offers (same site, seller and price on the same vehicle)
 router.get('/vehicle/:id/offers/check-duplicate', async (req, res) => {
     const vehicle = await getVehicle(req.params.id);
@@ -518,20 +506,7 @@ router.get('/vehicle/:id/offers/check-duplicate', async (req, res) => {
         return sendJsonError(res, 404, 'El vehículo solicitado no existe.');
     }
 
-    const { site, seller, price, excludeId } = req.query;
-    const numPrice = Number(price);
-    const normalizedSeller = (seller || '').trim().toLowerCase();
-
-    const duplicate = Boolean(site && normalizedSeller && !isNaN(numPrice)) &&
-        (vehicle.offers || []).some(offer => {
-            if (excludeId && offer._id.toString() === excludeId) return false;
-            return (
-                offer.site === site &&
-                offer.seller.trim().toLowerCase() === normalizedSeller &&
-                Number(offer.price) === numPrice
-            );
-        });
-
+    const duplicate = isDuplicateOffer(vehicle.offers || [], req.query, req.query.excludeId);
     res.json({ duplicate });
 });
 
@@ -544,10 +519,10 @@ router.post('/vehicle/:id/offers', upload.single('image'), async (req, res) => {
 
     const errors = validateOfferData(req.body, vehicle.offers || []);
     if (req.imageRejected) {
-        errors.push(IMAGE_FORMAT_ERROR);
+        errors.image = IMAGE_FORMAT_ERROR;
     }
-    if (errors.length > 0) {
-        return sendJsonError(res, 400, errors.join(' '));
+    if (Object.keys(errors).length > 0) {
+        return sendJsonError(res, 400, Object.values(errors).join(' '), errors);
     }
 
     const offerData = buildOfferData(req.body, req.file ? req.file.filename : null);
@@ -590,10 +565,10 @@ router.post('/vehicle/:id/offers/:offerId/edit', upload.single('image'), async (
 
     const errors = validateOfferData(req.body, vehicle.offers || [], req.params.offerId);
     if (req.imageRejected) {
-        errors.push(IMAGE_FORMAT_ERROR);
+        errors.image = IMAGE_FORMAT_ERROR;
     }
-    if (errors.length > 0) {
-        return sendJsonError(res, 400, errors.join(' '));
+    if (Object.keys(errors).length > 0) {
+        return sendJsonError(res, 400, Object.values(errors).join(' '), errors);
     }
 
     // Keep previous image if no new file is uploaded
