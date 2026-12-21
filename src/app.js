@@ -19,6 +19,10 @@ const app = express();
 app.engine('html', mustacheExpress());
 app.set('view engine', 'html');
 
+// Without cache, because mustache-express does not find a view as a partial if it was rendered alone before,
+// and the card views are used in both ways (e.g. vehicle-cards.html in the main page and in the infinite scroll)
+app.disable('view cache');
+
 // Go up one level ('..') to find the 'views' folder outside 'src'
 app.set('views', path.join(__dirname, '..', 'views'));
 
