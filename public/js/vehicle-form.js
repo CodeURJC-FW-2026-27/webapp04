@@ -244,11 +244,7 @@ document.addEventListener('DOMContentLoaded', () => {
         try {
             if (!await validateForm()) return;
 
-            const data = await UI.fetchJSON(form.action, {
-                method: 'POST',
-                headers: { 'X-Requested-With': 'XMLHttpRequest' },
-                body: new FormData(form)
-            });
+            const data = await UI.fetchJSON(form.action, { method: 'POST', body: new FormData(form) });
             window.location.href = data.redirect; // Detail page of the vehicle
         } catch (error) {
             showServerErrors(error.errors);

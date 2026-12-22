@@ -1,6 +1,6 @@
 /*
  * Routes of the web (Express router), grouped in sections:
- *   1. Shared helpers: texts of the stored values, select options, AJAX error answers and the message page
+ *   1. Shared helpers: texts of the stored values, select options, AJAX error answers and the error page
  *   2. Main page: catalog with search, categories, filters and infinite scroll
  *   3. Vehicles (main entity): create, edit, detail, delete and duplicate check
  *   4. Offers (secondary entity, stored inside their vehicle): create, edit, delete and duplicate check
@@ -70,26 +70,10 @@ export function sendJsonError(res, status, message, errors) {
     return res.status(status).json(body);
 }
 
-// Button of the message page. Every field is always set, so that Mustache does not take a missing one
-// from the outer context. The primary button is dark, the others are outlined
-function messageButton(url, text, icon = 'bi-arrow-left', primary = true) {
-    return { url, text, icon, primary };
-}
-
-// Shows the shared message page as a confirmation (green icon) with the buttons to continue
-function renderConfirmation(res, title, message, buttons) {
-    return res.render('message', { pageTitle: 'Confirmación', title, message, buttons });
-}
-
-// Shows the shared message page as an error (red icon) with a button to the page where the user can continue
-function renderError(res, status, message, redirectUrl, buttonText) {
-    return res.status(status).render('message', {
-        pageTitle: 'Error',
-        isError: true,
-        title: 'Ha ocurrido un error',
-        message,
-        buttons: [messageButton(redirectUrl, buttonText)]
-    });
+// Shows the error page (views/message.html) with a 404 status, for the full pages of a vehicle that does not exist
+// (detail and edit form). Everything else answers with JSON (sendJsonError), because it is called with AJAX
+function renderError(res, message) {
+    return res.status(404).render('message', { pageTitle: 'Error', message });
 }
 
 // --- 2. Main page: catalog with search, categories, filters and infinite scroll ---
@@ -290,16 +274,14 @@ async function validateVehicleData(body, editedVehicleId = null) {
 }
 
 // Processes the vehicle form, both to create a vehicle (/vehicle/new) and to edit one (/vehicle/:id/edit),
-// validating the data, updating or deleting the image file on disk, and replying with JSON for AJAX requests
+// validating the data and updating or deleting the image file on disk. The form is always sent with AJAX
+// (public/js/vehicle-form.js), so it answers JSON: { redirect } to the detail page, or the errors (sendJsonError)
 async function saveVehicleForm(req, res) {
     const vehicleId = req.params.id;
-    const isAjax = req.get('X-Requested-With') === 'XMLHttpRequest';
-    const formUrl = vehicleId ? `/vehicle/${vehicleId}/edit` : '/vehicle/new';
 
     const editedVehicle = vehicleId ? await getVehicle(vehicleId) : null;
     if (vehicleId && !editedVehicle) {
-        if (isAjax) return sendJsonError(res, 404, 'El vehículo que intentas editar no existe.');
-        return renderError(res, 404, 'El vehículo que intentas editar no existe.', '/', 'Volver al catálogo');
+        return sendJsonError(res, 404, 'El vehículo que intentas editar no existe.');
     }
 
     const fieldErrors = await validateVehicleData(req.body, vehicleId);
@@ -308,9 +290,7 @@ async function saveVehicleForm(req, res) {
     }
 
     if (Object.keys(fieldErrors).length > 0) {
-        const msg = Object.values(fieldErrors).join(' ');
-        if (isAjax) return sendJsonError(res, 400, msg, fieldErrors);
-        return renderError(res, 400, msg, formUrl, 'Volver al formulario');
+        return sendJsonError(res, 400, Object.values(fieldErrors).join(' '), fieldErrors);
     }
 
     const { brand, model, year, lowestPrice, fuelType, bodyType, description } = req.body;
@@ -343,27 +323,11 @@ async function saveVehicleForm(req, res) {
 
     if (editedVehicle) {
         await updateVehicle(vehicleId, vehicleData);
-        if (isAjax) {
-            return res.json({ redirect: `/vehicle/${vehicleId}` });
-        }
-        return renderConfirmation(res, '¡Vehículo actualizado!',
-            `Los cambios en el vehículo ${vehicleData.brand} ${vehicleData.model} se han guardado correctamente.`,
-            [messageButton(`/vehicle/${vehicleId}`, 'Volver al detalle del vehículo')]);
+        return res.json({ redirect: `/vehicle/${vehicleId}` });
     }
 
     const result = await addVehicle(vehicleData);
-    const newId = result.insertedId.toString();
-
-    if (isAjax) {
-        return res.status(201).json({ redirect: `/vehicle/${newId}` });
-    }
-
-    renderConfirmation(res, '¡Vehículo añadido al catálogo!',
-        `El vehículo ${vehicleData.brand} ${vehicleData.model} se ha guardado correctamente en el catálogo de IJAM Motors.`,
-        [
-            messageButton(`/vehicle/${newId}`, 'Ver detalle del vehículo', 'bi-eye'),
-            messageButton('/', 'Volver al inicio', 'bi-arrow-left', false)
-        ]);
+    res.status(201).json({ redirect: `/vehicle/${result.insertedId}` });
 }
 
 // Create vehicle: multer reads the image and the fields of the form, and saveVehicleForm processes them
@@ -373,7 +337,7 @@ router.post('/vehicle/new', upload.single('image'), saveVehicleForm);
 router.get('/vehicle/:id/edit', async (req, res) => {
     const vehicle = await getVehicle(req.params.id);
     if (!vehicle) {
-        return renderError(res, 404, 'El vehículo que intentas editar no existe.', '/', 'Volver al catálogo');
+        return renderError(res, 'El vehículo que intentas editar no existe.');
     }
 
     res.render('new-vehicle', {
@@ -412,7 +376,7 @@ router.get('/api/vehicles/check-duplicate', async (req, res) => {
 router.get('/vehicle/:id', async (req, res) => {
     const vehicle = await getVehicle(req.params.id);
     if (!vehicle) {
-        return renderError(res, 404, 'El vehículo solicitado no existe o ha sido eliminado.', '/', 'Volver al catálogo');
+        return renderError(res, 'El vehículo solicitado no existe o ha sido eliminado.');
     }
 
     res.render('vehicle', {
