@@ -591,7 +591,7 @@ Preparó la base común de AJAX que usa el resto del equipo: el script [`ui.js`]
 **Commits más significativos**
 
 1. [Helpers AJAX comunes del cliente y modales globales](https://github.com/CodeURJC-FW-2026-27/webapp04/commit/306303538891252b90b6271c12bc11042eb72203)
-2. [Limpieza del servidor: respuestas siempre en JSON y página de error 404](https://github.com/CodeURJC-FW-2026-27/webapp04/commit/HASH_LIMPIEZA)
+2. [Limpieza del servidor: respuestas siempre en JSON y página de error 404](https://github.com/CodeURJC-FW-2026-27/webapp04/commit/206900370cc4780b2b125daeb9106672ae467fcd)
 
 **Ficheros con mayor participación**
 
