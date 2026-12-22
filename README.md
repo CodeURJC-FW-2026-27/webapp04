@@ -394,3 +394,228 @@ Se ha encargado de la página de detalle y de las ofertas. Convirtió la ficha d
 2. [`views/vehicle.html`](views/vehicle.html)
 3. [`views/edit-offer.html`](views/edit-offer.html)
 4. [`src/vehicles.js`](src/vehicles.js)
+
+# Práctica 3: Interactividad en el cliente con JavaScript
+
+En esta práctica la web de **IJAM Motors** añade JavaScript en el navegador para que la mayoría de las acciones se hagan con **AJAX**, sin recargar la página. La página principal carga más vehículos con **scroll infinito** al acercarse al final del catálogo. Los formularios se validan mientras se rellenan, con los estilos de validación de **Bootstrap** y comprobando por AJAX si el vehículo o la oferta ya existen. Los errores y las confirmaciones de borrado se muestran en **modales** comunes a toda la web, y los botones muestran un **spinner** mientras esperan al servidor. Las ofertas se crean, se **editan dentro de su propia tarjeta** y se borran sin salir de la página de detalle. La imagen del vehículo se puede **arrastrar y soltar** sobre el formulario, con vista previa y botón para quitarla.
+
+Desaparecen las páginas intermedias de confirmación y la página para editar una oferta: tras crear o editar un vehículo se va directamente a su detalle, tras borrarlo se vuelve al catálogo y los errores aparecen bajo cada campo o en el modal de error. La página de error solo se usa cuando se abre un vehículo que no existe.
+
+| Página | Ruta | Contenido |
+|---|---|---|
+| Página principal | `GET /` | Catálogo con buscador, categorías por carrocería y filtros. Muestra los 6 primeros vehículos y carga los siguientes con scroll infinito |
+| Página de detalle | `GET /vehicle/:id` | Ficha del vehículo, sus ofertas (con edición en la propia tarjeta) y el formulario para crear una oferta |
+| Nuevo vehículo | `GET /vehicle/new` | Formulario para crear un vehículo, con validación en el cliente y zona para arrastrar la imagen |
+| Editar vehículo | `GET /vehicle/:id/edit` | El mismo formulario, relleno con los datos actuales del vehículo |
+| Error | — | Página de error 404 que se muestra al abrir el detalle o la edición de un vehículo que no existe |
+
+Rutas que se llaman con AJAX desde el navegador y responden en JSON (los errores siempre tienen la forma `{ error, errors }`, con `errors` indicando el mensaje de cada campo):
+
+| Acción | Ruta | Respuesta |
+|---|---|---|
+| Siguientes vehículos (scroll infinito) | `GET /vehicles?page=N` (más la búsqueda y los filtros) | `{ html, hasMore }`: las tarjetas de la página y si quedan más |
+| Comprobar vehículo duplicado | `GET /api/vehicles/check-duplicate?brand=…&model=…` | `{ duplicate }` (al editar, `excludeId` evita que el vehículo cuente como duplicado de sí mismo) |
+| Crear vehículo | `POST /vehicle/new` | `{ redirect }` a la página de detalle del vehículo nuevo |
+| Editar vehículo | `POST /vehicle/:id/edit` | `{ redirect }` a la página de detalle del vehículo |
+| Borrar vehículo | `POST /vehicle/:id/delete` | `{ redirect: '/' }` |
+| Comprobar oferta duplicada | `GET /vehicle/:id/offers/check-duplicate?site=…&seller=…&price=…` | `{ duplicate }` (al editar, `excludeId` excluye la propia oferta) |
+| Crear oferta | `POST /vehicle/:id/offers` | `{ html, lowestPriceText }`: la tarjeta de la oferta y el nuevo precio más bajo del vehículo |
+| Editar oferta | `POST /vehicle/:id/offers/:offerId/edit` | `{ html, lowestPriceText }`: la tarjeta actualizada y el precio más bajo |
+| Borrar oferta | `POST /vehicle/:id/offers/:offerId/delete` | `{ lowestPriceText }` |
+
+## Instrucciones de ejecución
+
+### Requisitos
+
+| Software | Versión | Notas |
+|---|---|---|
+| [Node.js](https://nodejs.org/) | 20.19.0 o superior | Es la versión mínima que exige el driver `mongodb` 7.9 (indicada en `engines` del `package.json`). Probado con Node.js 26.12.1. |
+| [MongoDB Community Server](https://www.mongodb.com/try/download/community) | 4.4 o superior | Es la versión mínima que admite el driver `mongodb` 7.9. Probado con MongoDB 9.0.8. |
+| [Git](https://git-scm.com/) | Cualquiera | Para descargar el repositorio. |
+| Navegador | Actual (Chrome, Firefox, Edge o Safari) | El JavaScript del cliente usa `fetch`, `async`/`await` y `DataTransfer`. |
+
+### Pasos
+
+1. **Arrancar MongoDB** en `localhost:27017`. Si se instaló como servicio, ya estará en marcha. También se puede arrancar con Docker:
+
+   ```bash
+   docker run -d --name ijam-mongo -p 27017:27017 mongo
+   ```
+
+2. **Descargar el código y las dependencias:**
+
+   ```bash
+   git clone https://github.com/CodeURJC-FW-2026-27/webapp04.git
+   cd webapp04
+   npm install
+   ```
+
+3. **Ejecutar la aplicación:**
+
+   ```bash
+   npm start
+   ```
+
+4. **Abrir** [http://localhost:3000](http://localhost:3000) en el navegador.
+
+La primera vez que se arranca con la base de datos vacía, se cargan 18 vehículos de ejemplo con sus ofertas desde [`data/data.json`](data/data.json) (tres páginas del catálogo, para poder probar el scroll infinito) y se copian sus fotos de [`data/images/`](data/images) a `uploads/`. Si la base de datos ya tiene vehículos, se conservan los que haya. **Si se arrancó antes la Práctica 2**, la base de datos tendrá solo los 9 vehículos antiguos; para cargar los nuevos datos de ejemplo, basta con borrarla y arrancar de nuevo:
+
+```bash
+mongosh ijam_motors --eval "db.dropDatabase()"
+```
+
+### Configuración opcional
+
+El puerto del servidor y la dirección de MongoDB se pueden cambiar con variables de entorno:
+
+| Variable | Valor por defecto | Uso |
+|---|---|---|
+| `PORT` | `3000` | Puerto en el que escucha el servidor web |
+| `MONGODB_URL` | `mongodb://localhost:27017` | Dirección del servidor de MongoDB |
+
+```bash
+# Linux / macOS
+PORT=8080 MONGODB_URL=mongodb://localhost:27018 npm start
+```
+
+```powershell
+# Windows (PowerShell)
+$env:PORT = "8080"; $env:MONGODB_URL = "mongodb://localhost:27018"; npm start
+```
+
+Durante el desarrollo se puede usar `npm run watch`, que reinicia el servidor cada vez que cambia un fichero `.js`, `.html` o `.css` (usa `nodemon` a través de `npx`). Los scripts del cliente (`public/js/`) no necesitan reiniciar el servidor: basta con recargar la página.
+
+## Descripción de ficheros
+
+### Servidor (`src/`)
+
+| Fichero | Responsabilidad |
+|---|---|
+| [`src/app.js`](src/app.js) | Punto de entrada. Crea la aplicación Express, configura Mustache como motor de plantillas (con la caché de vistas desactivada, porque las tarjetas se usan como *partial* y también como vista suelta en las respuestas AJAX), sirve los ficheros estáticos de `public/`, monta el router y arranca el servidor en el puerto `PORT`. |
+| [`src/router.js`](src/router.js) | Define todas las rutas de la web, agrupadas en secciones (helpers comunes, página principal, vehículos, ofertas e imágenes). Las páginas completas se generan con Mustache; el resto de rutas se llaman con AJAX y responden en JSON: la siguiente página del catálogo, las comprobaciones de duplicados, y crear, editar y borrar vehículos y ofertas. Las respuestas de ofertas incluyen el HTML de la tarjeta, generado con la misma vista parcial que la página, y el nuevo precio más bajo. Todas las respuestas de error siguen el mismo formato gracias al helper `sendJsonError` (`{ error, errors }`). El servidor sigue validando todos los campos aunque el cliente ya lo haga, y devuelve el error de cada uno para mostrarlo bajo el campo. Se han quitado las respuestas sin AJAX del formulario de vehículo y los helpers `renderConfirmation` y `messageButton`; `renderError` solo muestra la página de error 404. |
+| [`src/vehicles.js`](src/vehicles.js) | Acceso a MongoDB. Se conecta a `MONGODB_URL` y reúne todas las consultas: páginas del catálogo con el filtro de búsqueda, categoría y filtros construido en la propia consulta, conteo, detalle, alta, edición y borrado de vehículos, y alta, edición y borrado de ofertas. El precio más bajo del vehículo se recalcula al cambiar sus ofertas y también al editar el vehículo, para que siempre coincida con su oferta más barata. |
+| [`src/load_data.js`](src/load_data.js) | Carga los datos de ejemplo al arrancar si la base de datos está vacía: vacía `uploads/`, copia las fotos de ejemplo e inserta los vehículos con sus ofertas. |
+
+### Cliente (`public/js/`)
+
+| Fichero | Responsabilidad |
+|---|---|
+| [`public/js/ui.js`](public/js/ui.js) | Helpers comunes a todas las páginas (`window.UI`), cargados desde `footer.html`: `showError` y `confirm` abren los modales globales de error y de confirmación y devuelven una promesa; `showSpinner` y `hideSpinner` desactivan un botón y le ponen un spinner; `fetchJSON` hace las peticiones AJAX (con `FormData` para enviar imágenes) y convierte cualquier error del servidor o de red en un mensaje legible; `handleError` lo muestra en el modal y `request` junta spinner, petición y modal de error. |
+| [`public/js/catalog.js`](public/js/catalog.js) | Scroll infinito de la página principal: cuando el final del grid se acerca al borde de la pantalla, pide la siguiente página a `GET /vehicles` con la misma búsqueda y filtros, añade las tarjetas y muestra un indicador de carga mientras espera. Si la primera página no llena la pantalla, sigue cargando. |
+| [`public/js/vehicle-form.js`](public/js/vehicle-form.js) | Formulario de vehículo (crear y editar): valida cada campo al salir de él y mientras se corrige, con las clases `is-valid` / `is-invalid` de Bootstrap y el mensaje bajo el campo; comprueba por AJAX si ya existe un vehículo con la misma marca y modelo mientras se escriben; gestiona la imagen elegida o arrastrada (solo JPG, PNG, WEBP o GIF), su vista previa y el botón para quitarla; y envía el formulario por AJAX con spinner, mostrando bajo cada campo los errores del servidor o redirigiendo al detalle. |
+| [`public/js/vehicle-detail.js`](public/js/vehicle-detail.js) | Página de detalle: borrado del vehículo con modal de confirmación y spinner; creación de ofertas con validación de Bootstrap y comprobación de duplicados por AJAX, que añade la tarjeta nueva; edición de una oferta dentro de su propia tarjeta (copia un formulario de una plantilla `<template>` y lo rellena con los datos de la oferta); borrado de ofertas con modal de confirmación. Tras cada cambio actualiza el precio más bajo del vehículo y el aviso de "sin ofertas". |
+
+### Vistas Mustache (`views/`)
+
+| Fichero | Responsabilidad |
+|---|---|
+| [`views/header.html`](views/header.html) | *Partial* con la cabecera común: `<head>` con el título de cada página (`pageTitle`) y los estilos, y la barra de navegación, que marca la página actual. |
+| [`views/footer.html`](views/footer.html) | *Partial* con el pie de página común, los **modales globales** de error (`#errorModal`) y de confirmación (`#confirmModal`), que abre `ui.js`, el JavaScript de Bootstrap y `ui.js`. |
+| [`views/index.html`](views/index.html) | Página principal: buscador, categorías, panel de filtros y grid de vehículos con la primera página. La paginación se sustituye por el scroll infinito: el grid indica a `catalog.js` si hay más páginas y con qué filtros, y debajo hay un indicador de "Cargando más vehículos...". |
+| [`views/vehicle-cards.html`](views/vehicle-cards.html) | *Partial* con las tarjetas del catálogo. Se usa en la página principal y se genera sola para enviar por AJAX las siguientes páginas. |
+| [`views/vehicle.html`](views/vehicle.html) | Página de detalle: datos e imagen del vehículo, botones de editar y borrar, lista de ofertas, plantilla del formulario de edición en la tarjeta y formulario para crear una oferta. |
+| [`views/offer-cards.html`](views/offer-cards.html) | *Partial* con las tarjetas de las ofertas (con los datos de la oferta en atributos `data-` para rellenar el formulario de edición). Se usa en la página de detalle y se genera sola para enviar por AJAX la oferta creada o editada. |
+| [`views/offer-fields.html`](views/offer-fields.html) | *Partial* con los campos del formulario de oferta y sus reglas de validación en HTML, compartido por el formulario de crear y el de editar. |
+| [`views/new-vehicle.html`](views/new-vehicle.html) | Formulario de vehículo, reutilizado para crearlo y para editarlo, con los mensajes de validación de Bootstrap bajo cada campo y la zona para arrastrar y soltar la imagen con su vista previa. |
+| [`views/message.html`](views/message.html) | Página de error, que se muestra al abrir un vehículo que no existe, con el mensaje que indica el router y un botón para volver al catálogo. Ya no se usa para confirmaciones. |
+
+La vista `edit-offer.html` de la Práctica 2 se ha eliminado, porque las ofertas se editan dentro de su tarjeta.
+
+### Datos, estilos y configuración
+
+| Fichero | Responsabilidad |
+|---|---|
+| [`data/data.json`](data/data.json) | Datos de ejemplo: 18 vehículos con sus ofertas (9 nuevos respecto a la Práctica 2, para tener tres páginas de scroll infinito). |
+| [`data/images/`](data/images) | Fotos de los vehículos de ejemplo, que se copian a `uploads/` al cargar los datos. |
+| [`public/css/custom.css`](public/css/custom.css) | Estilos propios de IJAM Motors. Respecto a la Práctica 2, se quitan los de la paginación y se añaden los de los campos de solo lectura y las imágenes de las ofertas. |
+| [`public/css/styles.css`](public/css/styles.css) | Estilos de la plantilla *Modern Business*, que incluyen Bootstrap. |
+| [`public/assets/no-image.svg`](public/assets/no-image.svg) | Imagen genérica para los vehículos que no tienen foto. |
+| [`package.json`](package.json) | Nombre del proyecto, scripts `start` y `watch`, versión mínima de Node.js y dependencias (`express`, `mustache-express`, `body-parser`, `multer` y `mongodb`). |
+| [`.gitignore`](.gitignore) | Excluye del repositorio `node_modules/` y `uploads/`. |
+| `uploads/` | Carpeta (no incluida en el repositorio) donde se guardan las imágenes de vehículos y ofertas. Se crea al cargar los datos de ejemplo. |
+
+## Vídeo demostrativo
+
+Vídeo en YouTube que muestra la funcionalidad de la web: [ENLACE_VIDEO_P3]
+
+## Participación de los miembros
+
+### Julián García Panadero ([julianjgp23](https://github.com/julianjgp23))
+
+**Tareas realizadas**
+
+Se encargó del scroll infinito de la página principal. Pasó las tarjetas de vehículos a la vista parcial [`vehicle-cards.html`](views/vehicle-cards.html) para reutilizarlas desde AJAX, creó la ruta `GET /vehicles`, que devuelve la siguiente página en JSON con la misma búsqueda, categoría y filtros, y el script [`catalog.js`](public/js/catalog.js), que la pide al acercarse al final del catálogo y muestra un indicador de carga. Después eliminó la paginación antigua. Amplió los datos de ejemplo con nueve vehículos más y sus fotos, hasta 18 vehículos y tres páginas. Además revisó y unificó el código de cliente del equipo: adaptó la validación en tiempo real del formulario de vehículo a los helpers comunes, creó vistas parciales únicas para las tarjetas y los campos de las ofertas, mostró el error de oferta duplicada bajo el campo, corrigió el aviso de "sin ofertas" y el precio más bajo al editar un vehículo, desactivó la caché de vistas, y comentó y organizó en secciones el router.
+
+**Commits más significativos**
+
+1. [Ruta que envía la siguiente página de vehículos en JSON para el scroll infinito](https://github.com/CodeURJC-FW-2026-27/webapp04/commit/1a70e6826ee909a2e5736e4af83c6ad6375aa01b)
+2. [Scroll infinito en la página principal con AJAX](https://github.com/CodeURJC-FW-2026-27/webapp04/commit/fb60d559ac92e003ae50eb52375a4669bfcbfc52)
+3. [Nueve vehículos de ejemplo más para llenar tres páginas](https://github.com/CodeURJC-FW-2026-27/webapp04/commit/0dff18df03ec268d7956bf2d1eaeb517e38a0a59)
+4. [Eliminación de la paginación antigua](https://github.com/CodeURJC-FW-2026-27/webapp04/commit/e0b97ada1ac945e0becac37ac1d3966f2f389dab)
+5. [Vista parcial única para las tarjetas de las ofertas](https://github.com/CodeURJC-FW-2026-27/webapp04/commit/bf33bf7b94c9d5f9ee470f67345fbd1ab6c49c73)
+
+**Ficheros con mayor participación**
+
+1. [`src/router.js`](src/router.js)
+2. [`data/data.json`](data/data.json)
+3. [`public/js/vehicle-form.js`](public/js/vehicle-form.js)
+4. [`views/index.html`](views/index.html)
+5. [`public/js/vehicle-detail.js`](public/js/vehicle-detail.js)
+
+### Alejandro Sánchez Aparisi ([aleskyy7](https://github.com/aleskyy7))
+
+**Tareas realizadas**
+
+Se encargó del formulario de vehículo en el cliente. Rehízo la maquetación de [`new-vehicle.html`](views/new-vehicle.html) con los mensajes de validación de Bootstrap bajo cada campo y una zona para arrastrar y soltar la imagen, con vista previa y botón para quitarla. Programó [`vehicle-form.js`](public/js/vehicle-form.js): validación de cada campo con las clases `is-valid` / `is-invalid`, comprobación de vehículos duplicados mientras se escriben la marca y el modelo (con la nueva ruta `GET /api/vehicles/check-duplicate`) y envío del formulario por AJAX con spinner, que redirige al detalle al terminar. En el servidor reorganizó la validación del vehículo para que devuelva el error de cada campo, que se muestra bajo él, y unificó el guardado al crear y al editar, borrando del disco la imagen anterior cuando se sustituye o se quita.
+
+**Commits más significativos**
+
+1. [Comprobación de vehículos duplicados por AJAX en tiempo real](https://github.com/CodeURJC-FW-2026-27/webapp04/commit/5a1cee6be7a52b4174c1eba43426a6f6970e36ee)
+2. [Validación del vehículo por campos y gestión de la imagen al guardar](https://github.com/CodeURJC-FW-2026-27/webapp04/commit/d0aa55abdf79ab462689f0f3a878050bc136f80b)
+3. [Errores detallados de cada campo del vehículo](https://github.com/CodeURJC-FW-2026-27/webapp04/commit/e6b4824320eae31a86b43a1389e42072743bc765)
+4. [Maquetación del formulario de vehículo con mensajes de validación y zona de imagen](https://github.com/CodeURJC-FW-2026-27/webapp04/commit/bfe565179586f668c78250d8b5a5e6e8bc5de77c)
+5. [Validación del formulario, arrastrar y soltar la imagen y envío por AJAX](https://github.com/CodeURJC-FW-2026-27/webapp04/commit/95ca7247a08dacaeeca175cef4cb3cbde9b61bda)
+
+**Ficheros con mayor participación**
+
+1. [`public/js/vehicle-form.js`](public/js/vehicle-form.js)
+2. [`src/router.js`](src/router.js)
+3. [`views/new-vehicle.html`](views/new-vehicle.html)
+
+### Iñigo Álvaro Sabaté ([IniAlv22](https://github.com/IniAlv22))
+
+**Tareas realizadas**
+
+Preparó la base común de AJAX que usa el resto del equipo: el script [`ui.js`](public/js/ui.js) (`window.UI`) con los modales globales de error y de confirmación, que añadió a [`footer.html`](views/footer.html) para que estén en todas las páginas; los helpers para poner y quitar un spinner en un botón; `fetchJSON`, que hace las peticiones y convierte cualquier error (de validación, del servidor o de red) en un mensaje legible; y `request`, que junta spinner, petición y modal de error. En el servidor definió el formato común de las respuestas de error en JSON con el helper `sendJsonError` (`{ error, errors }`), que siguen todas las rutas AJAX. Al final limpió el servidor de restos de la Práctica 2: el formulario de vehículo responde siempre en JSON, se quitaron las páginas de confirmación con `renderConfirmation` y `messageButton`, y [`message.html`](views/message.html) quedó como página de error 404 para los vehículos que no existen. Redactó también esta documentación de la Práctica 3.
+
+**Commits más significativos**
+
+1. [Helpers AJAX comunes del cliente y modales globales](https://github.com/CodeURJC-FW-2026-27/webapp04/commit/306303538891252b90b6271c12bc11042eb72203)
+2. [Limpieza del servidor: respuestas siempre en JSON y página de error 404](https://github.com/CodeURJC-FW-2026-27/webapp04/commit/206900370cc4780b2b125daeb9106672ae467fcd)
+
+**Ficheros con mayor participación**
+
+1. [`public/js/ui.js`](public/js/ui.js)
+2. [`views/footer.html`](views/footer.html)
+3. [`src/router.js`](src/router.js)
+4. [`views/message.html`](views/message.html)
+5. [`README.md`](README.md)
+
+### Izan Calle Feijoo ([IzanCalle](https://github.com/IzanCalle))
+
+**Tareas realizadas**
+
+Se encargó de la página de detalle. Hizo que el vehículo se borre por AJAX, con el modal de confirmación y un spinner en el botón. Programó el CRUD de ofertas sin recargar la página: la creación, con validación de Bootstrap y comprobación de duplicados por AJAX (ruta `GET /vehicle/:id/offers/check-duplicate`), añade la tarjeta nueva y actualiza el precio más bajo; el borrado pide confirmación en el modal y quita la tarjeta; y la edición se hace dentro de la propia tarjeta, que se sustituye por un formulario y se reemplaza por la tarjeta actualizada al guardar. Con ello eliminó la página `edit-offer.html` y su ruta, y las rutas de ofertas pasaron a responder en JSON.
+
+**Commits más significativos**
+
+1. [Borrado del vehículo por AJAX con modal de confirmación y spinner](https://github.com/CodeURJC-FW-2026-27/webapp04/commit/e4a750fbcca77c673516d2253f89368eac119ae0)
+2. [Creación de ofertas con validación de Bootstrap y comprobación de duplicados por AJAX](https://github.com/CodeURJC-FW-2026-27/webapp04/commit/24575c49319cef7cd8b85b6d89a2da320b12ec5d)
+3. [Borrado de ofertas por AJAX con modal de confirmación](https://github.com/CodeURJC-FW-2026-27/webapp04/commit/dd9f2659b133b93ddb7382c8e2fa16af35bcebe5)
+4. [Edición de ofertas en la propia tarjeta por AJAX y eliminación de la vista de edición](https://github.com/CodeURJC-FW-2026-27/webapp04/commit/c76e0a4efbfcd1e45321b34a33d389cec4125ee0)
+
+**Ficheros con mayor participación**
+
+1. [`public/js/vehicle-detail.js`](public/js/vehicle-detail.js)
+2. [`src/router.js`](src/router.js)
+3. [`views/vehicle.html`](views/vehicle.html)

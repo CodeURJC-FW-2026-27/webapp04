@@ -110,31 +110,13 @@
                             <div class="d-flex justify-content-end mb-4">
                                 <a class="btn btn-primary" href="/vehicle/new"><i class="bi bi-plus-lg me-2" aria-hidden="true"></i>Crear nuevo vehículo</a>
                             </div>
-                            <!-- Vehicle grid (1 column on mobile, 2 on tablets, 3 on large screens)-->
-                            <div class="row g-4 row-cols-1 row-cols-md-2 row-cols-xl-3">
+                            <!-- Vehicle grid (1 column on mobile, 2 on tablets, 3 on large screens).
+                                 The data attributes tell public/js/catalog.js whether there are more pages to load and with which search and filters-->
+                            <div class="row g-4 row-cols-1 row-cols-md-2 row-cols-xl-3" id="vehicleGrid" data-query="{{filterQuery}}" data-has-more="{{hasMore}}">
                                 <!-- Each vehicle card shows: photo, body type, brand and model, year and fuel, lowest price and number of offers.
-                                     stretched-link makes the whole card link to the detail page-->
-                                {{#vehicles}}
-                                <div class="col">
-                                    <div class="card vehicle-card h-100 shadow border-0">
-                                        <img class="card-img-top" src="/vehicle/{{_id}}/image" alt="{{brand}} {{model}}" />
-                                        <div class="card-body p-4">
-                                            <div class="badge bg-primary bg-gradient rounded-pill mb-2">{{bodyLabel}}</div>
-                                            <a class="text-decoration-none link-dark stretched-link" href="/vehicle/{{_id}}"><h2 class="h5 card-title fw-bolder mb-1">{{brand}} {{model}}</h2></a>
-                                            <p class="card-text text-muted mb-0">{{year}} · {{fuelLabel}}</p>
-                                        </div>
-                                        <div class="card-footer p-4 pt-0 bg-transparent border-top-0">
-                                            <div class="d-flex justify-content-between align-items-end">
-                                                <div>
-                                                    <div class="small text-muted">Desde</div>
-                                                    <div class="h5 fw-bolder price mb-0">{{priceText}} €</div>
-                                                </div>
-                                                <div class="small text-muted">{{offersText}}</div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                                {{/vehicles}}
+                                     stretched-link makes the whole card link to the detail page. The cards are in views/vehicle-cards.html,
+                                     which is also used to send the next pages with AJAX-->
+                                {{> vehicle-cards}}
                                 <!-- Message shown when there are no vehicles to list-->
                                 {{^vehicles}}
                                 <div class="w-100">
@@ -147,31 +129,12 @@
                                 </div>
                                 {{/vehicles}}
                             </div>
-                            <!-- Pagination: previous page, one link per page (current one highlighted) and next page-->
-                            <nav class="mt-5" aria-label="Páginas del catálogo">
-                                <ul class="pagination justify-content-center">
-                                    {{#hasPrevious}}
-                                    <li class="page-item"><a class="page-link" href="/?{{filterQuery}}page={{previousPage}}">Anterior</a></li>
-                                    {{/hasPrevious}}
-                                    {{^hasPrevious}}
-                                    <li class="page-item disabled"><span class="page-link">Anterior</span></li>
-                                    {{/hasPrevious}}
-                                    {{#pages}}
-                                    {{#current}}
-                                    <li class="page-item active" aria-current="page"><span class="page-link">{{number}}</span></li>
-                                    {{/current}}
-                                    {{^current}}
-                                    <li class="page-item"><a class="page-link" href="/?{{filterQuery}}page={{number}}">{{number}}</a></li>
-                                    {{/current}}
-                                    {{/pages}}
-                                    {{#hasNext}}
-                                    <li class="page-item"><a class="page-link" href="/?{{filterQuery}}page={{nextPage}}">Siguiente</a></li>
-                                    {{/hasNext}}
-                                    {{^hasNext}}
-                                    <li class="page-item disabled"><span class="page-link">Siguiente</span></li>
-                                    {{/hasNext}}
-                                </ul>
-                            </nav>
+                            <!-- Shown while the next page of vehicles is loading (infinite scroll)-->
+                            <div class="text-center text-muted my-5 d-none" id="loadingMore" role="status">
+                                <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span> Cargando más vehículos...
+                            </div>
+                            <!-- Infinite scroll. With defer it runs once the page is loaded, after ui.js (footer.html)-->
+                            <script src="/js/catalog.js" defer></script>
                         </div>
                     </div>
                     </form>

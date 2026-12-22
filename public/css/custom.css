@@ -57,16 +57,6 @@
     --bs-nav-pills-link-active-bg: var(--ijam-accent);
 }
 
-/* Pagination: the current page uses the accent color, like the active category */
-.pagination {
-    --bs-pagination-color: var(--ijam-dark);
-    --bs-pagination-hover-color: var(--ijam-accent);
-    --bs-pagination-focus-color: var(--ijam-accent);
-    --bs-pagination-focus-box-shadow: 0 0 0 0.25rem rgba(27, 29, 33, 0.15);
-    --bs-pagination-active-bg: var(--ijam-accent);
-    --bs-pagination-active-border-color: var(--ijam-accent);
-}
-
 /* Form controls */
 .form-control:focus,
 .form-select:focus,
@@ -78,6 +68,12 @@
 .form-check-input:checked {
     background-color: var(--ijam-dark);
     border-color: var(--ijam-dark);
+}
+
+/* Read only fields (like the lowest price of a vehicle with offers) are grey like the disabled ones,
+   so the user sees that they cannot be changed */
+.form-control[readonly] {
+    background-color: #e9ecef;
 }
 
 /* Vehicle cards (main page) */
@@ -95,6 +91,11 @@
 /* Uploaded images can have any size, so they are cropped to the same ratio to keep the grid aligned */
 .vehicle-card .card-img-top {
     aspect-ratio: 16 / 9;
+    object-fit: cover;
+}
+
+.offer-card .card-img-top {
+    height: 180px;
     object-fit: cover;
 }
 

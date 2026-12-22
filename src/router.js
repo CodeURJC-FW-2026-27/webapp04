@@ -1,13 +1,26 @@
+/*
+ * Routes of the web (Express router), grouped in sections:
+ *   1. Shared helpers: texts of the stored values, select options, AJAX error answers and the error page
+ *   2. Main page: catalog with search, categories, filters and infinite scroll
+ *   3. Vehicles (main entity): create, edit, detail, delete and duplicate check
+ *   4. Offers (secondary entity, stored inside their vehicle): create, edit, delete and duplicate check
+ *   5. Images saved in the uploads folder
+ */
+
 import express from 'express';
 import multer from 'multer';
 import { findDuplicateVehicles, addVehicle, updateVehicle, getVehicle, getVehicles, countVehicles, deleteVehicle, addOfferToVehicle, updateOfferInVehicle, deleteOfferFromVehicle, UPLOADS_FOLDER, PAGE_SIZE } from './vehicles.js';
+import fs from 'node:fs/promises';
+import path from 'node:path';
 
 // Image formats that browsers can show (photos in other formats, like HEIC from phones, would appear broken)
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 const IMAGE_FORMAT_ERROR = 'La imagen debe estar en formato JPG, PNG, WEBP o GIF.';
 
 // Saves the images sent in the vehicle and offer forms into the uploads folder.
-// Files in other formats are not saved, and req.imageRejected lets the routes show the error
+// Files in other formats are not saved, and req.imageRejected lets the routes show the error.
+// A route with upload.single('image') gets the file of the "image" field in req.file (req.file.filename is its name
+// in the uploads folder) and the other fields of the form in req.body
 const upload = multer({
     dest: UPLOADS_FOLDER,
     fileFilter: (req, file, callback) => {
@@ -17,16 +30,16 @@ const upload = multer({
     }
 });
 
+// Routes of the web, added to the app in app.js
 const router = express.Router();
 export default router;
+
+// --- 1. Shared helpers ---
 
 // Texts shown to the user for the fuel and body type values stored in the database
 const FUEL_LABELS = { gasoline: 'Gasolina', diesel: 'Diésel', hybrid: 'Híbrido', electric: 'Eléctrico' };
 const BODY_LABELS = { suv: 'SUV', sedan: 'Berlina', compact: 'Compacto', coupe: 'Coupé' };
 const SITE_LABELS = { cochesnet: 'Coches.net', wallapop: 'Wallapop', milanuncios: 'Milanuncios', autoscout24: 'AutoScout24' };
-
-// Mileage limits offered in the main page filter
-const KILOMETER_LIMITS = [25000, 50000, 100000, 150000, 200000];
 
 // Adds to a vehicle the formatted texts that the views display
 function toVehicleView(vehicle) {
@@ -39,6 +52,34 @@ function toVehicleView(vehicle) {
         offersText: offersCount + (offersCount === 1 ? ' oferta' : ' ofertas')
     };
 }
+
+// Options of a select of a form, from the labels of its values (e.g. FUEL_LABELS in the vehicle form or SITE_LABELS in
+// the offer form), marking the value that is already chosen (when editing a vehicle)
+function formOptions(labels, selectedValue = '') {
+    return Object.entries(labels).map(([value, label]) => ({ value, label, selected: value === selectedValue }));
+}
+
+// Error answer for the AJAX requests made with public/js/ui.js (UI.fetchJSON / UI.request):
+// { error: 'Readable message' } and, for validation errors, { errors: { field: 'message' } }.
+// Successful answers send 200/201 with JSON, e.g. res.json({ redirect: '/vehicle/123' })
+export function sendJsonError(res, status, message, errors) {
+    const body = { error: message };
+    if (errors && Object.keys(errors).length > 0) {
+        body.errors = errors;
+    }
+    return res.status(status).json(body);
+}
+
+// Shows the error page (views/message.html) with a 404 status, for the full pages of a vehicle that does not exist
+// (detail and edit form). Everything else answers with JSON (sendJsonError), because it is called with AJAX
+function renderError(res, message) {
+    return res.status(404).render('message', { pageTitle: 'Error', message });
+}
+
+// --- 2. Main page: catalog with search, categories, filters and infinite scroll ---
+
+// Mileage limits offered in the main page filter
+const KILOMETER_LIMITS = [25000, 50000, 100000, 150000, 200000];
 
 // Builds a main page URL that keeps the given search, category and filters (e.g. "/?search=golf&bodyType=compact")
 function catalogUrl(criteria) {
@@ -66,32 +107,42 @@ function readList(value, allowedValues) {
     return [...new Set(values)]; // Without repeated values
 }
 
-// Main page: vehicle catalog, paginated, searchable by brand or model and filtered by category
-router.get('/', async (req, res) => {
+// Reads the search, category and sidebar filters of the main page from the URL (e.g. "?search=golf&bodyType=suv").
+// Used by the main page and by the route that loads the next pages with AJAX, so both list the same vehicles
+function readCatalogCriteria(query) {
     // Text typed in the search box (?search=golf). Anything that is not a single text is ignored
-    const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
+    const search = typeof query.search === 'string' ? query.search.trim() : '';
     // Category chosen with the buttons (?bodyType=suv). Unknown body types are ignored
-    const bodyType = typeof req.query.bodyType === 'string' && Object.hasOwn(BODY_LABELS, req.query.bodyType) ? req.query.bodyType : '';
+    const bodyType = typeof query.bodyType === 'string' && Object.hasOwn(BODY_LABELS, query.bodyType) ? query.bodyType : '';
     // Sidebar filters
-    const yearFrom = readNumber(req.query.yearFrom);
-    const yearTo = readNumber(req.query.yearTo);
-    const fuelType = readList(req.query.fuelType, Object.keys(FUEL_LABELS));
-    const priceMin = readNumber(req.query.priceMin);
-    const priceMax = readNumber(req.query.priceMax);
-    const kilometers = readNumber(req.query.maxKilometers);
+    const yearFrom = readNumber(query.yearFrom);
+    const yearTo = readNumber(query.yearTo);
+    const fuelType = readList(query.fuelType, Object.keys(FUEL_LABELS));
+    const priceMin = readNumber(query.priceMin);
+    const priceMax = readNumber(query.priceMax);
+    const kilometers = readNumber(query.maxKilometers);
     const maxKilometers = KILOMETER_LIMITS.includes(kilometers) ? kilometers : null; // Only the limits of the list
-    const site = readList(req.query.site, Object.keys(SITE_LABELS));
-    const criteria = { search, bodyType, yearFrom, yearTo, fuelType, priceMin, priceMax, maxKilometers, site };
+    const site = readList(query.site, Object.keys(SITE_LABELS));
+    return { search, bodyType, yearFrom, yearTo, fuelType, priceMin, priceMax, maxKilometers, site };
+}
 
-    const totalPages = Math.max(1, Math.ceil(await countVehicles(criteria) / PAGE_SIZE));
+// Gets the vehicles of one page of the catalog (ready for the views) and whether there are more pages after it.
+// A page after the last one has no vehicles
+async function getCatalogPage(criteria, page) {
+    const [total, vehicles] = await Promise.all([countVehicles(criteria), getVehicles(criteria, page)]);
+    return { vehicles: vehicles.map(toVehicleView), hasMore: page * PAGE_SIZE < total };
+}
 
-    // Page requested in the URL (?page=2). Missing or wrong values go to the nearest valid page
-    let page = Number.parseInt(req.query.page, 10) || 1;
-    page = Math.min(Math.max(page, 1), totalPages);
+// Main page: vehicle catalog, searchable by brand or model and filtered by category.
+// It shows the first page; the next ones are added with the infinite scroll (public/js/catalog.js and GET /vehicles)
+router.get('/', async (req, res) => {
+    const criteria = readCatalogCriteria(req.query);
+    const { search, bodyType, yearFrom, yearTo, fuelType, priceMin, priceMax, maxKilometers, site } = criteria;
 
-    const vehicles = await getVehicles(criteria, page);
+    const { vehicles, hasMore } = await getCatalogPage(criteria, 1);
 
-    // Start of the pagination links, so that changing page keeps the search, category and filters (e.g. "search=golf&")
+    // Search, category and filters as the start of a query string (e.g. "search=golf&"),
+    // so the infinite scroll loads the next pages with the same choices
     const currentUrl = catalogUrl(criteria);
     const filterQuery = currentUrl === '/' ? '' : currentUrl.slice(2) + '&';
 
@@ -117,16 +168,10 @@ router.get('/', async (req, res) => {
     // Source website checkboxes, marking the ones that are checked
     const siteOptions = Object.entries(SITE_LABELS).map(([value, label]) => ({ value, label, checked: site.includes(value) }));
 
-    // One link per page, marking the current one so the view can highlight it
-    const pages = [];
-    for (let number = 1; number <= totalPages; number++) {
-        pages.push({ number, current: number === page });
-    }
-
     res.render('index', {
         pageTitle: 'Catálogo',
         navHome: true, // Marks "Inicio" as the current page in the navbar
-        vehicles: vehicles.map(toVehicleView),
+        vehicles,
         search,
         bodyType,
         yearFrom,
@@ -140,18 +185,29 @@ router.get('/', async (req, res) => {
         categories,
         clearFiltersUrl,
         filterQuery,
-        pages,
-        hasPrevious: page > 1,
-        previousPage: page - 1,
-        hasNext: page < totalPages,
-        nextPage: page + 1
+        hasMore // Whether the infinite scroll has more pages to load
     });
 });
 
-// Options of a select in the vehicle form, marking the value the vehicle already has (when editing)
-function formOptions(labels, selectedValue = '') {
-    return Object.entries(labels).map(([value, label]) => ({ value, label, selected: value === selectedValue }));
-}
+// Next page of the catalog for the infinite scroll (AJAX), with the same search, category and filters as the main page
+// (e.g. "/vehicles?page=2&search=golf"). It answers { html, hasMore }: the cards of views/vehicle-cards.html and
+// whether there are more pages to load
+router.get('/vehicles', async (req, res) => {
+    const criteria = readCatalogCriteria(req.query);
+    const page = Math.max(Number.parseInt(req.query.page, 10) || 1, 1); // Missing or wrong values load the first page
+
+    const { vehicles, hasMore } = await getCatalogPage(criteria, page);
+
+    // The cards are rendered with the same partial view as the main page, so their HTML is not repeated
+    res.render('vehicle-cards', { vehicles }, (error, html) => {
+        if (error) {
+            return sendJsonError(res, 500, 'No se han podido cargar más vehículos.');
+        }
+        res.json({ html, hasMore });
+    });
+});
+
+// --- 3. Vehicles (main entity) ---
 
 // New vehicle form (the same view is used to edit a vehicle)
 // It must be declared before '/vehicle/:id' so that "new" is not taken as an id
@@ -166,109 +222,91 @@ router.get('/vehicle/new', (req, res) => {
     });
 });
 
-// Checks the data sent in the vehicle form and returns the list of errors (empty if everything is right).
-// It is shared by the routes that create and edit a vehicle: when editing, editedVehicleId stops the
-// vehicle from being reported as a duplicate of itself
+// Checks the data sent in the vehicle form and returns an object with the error message for each
+// invalid field (empty if everything is right). It is shared by the routes that create and edit a
+// vehicle: when editing, editedVehicleId stops the vehicle from being reported as a duplicate of itself
 async function validateVehicleData(body, editedVehicleId = null) {
-    const {brand, model, year, lowestPrice, fuelType, bodyType, description} = body;
+    const { brand, model, year, lowestPrice, fuelType, bodyType, description } = body;
+    const errors = {};
 
-    const errors = [];
-    if (!brand || !model || !year || !lowestPrice || !fuelType || !bodyType || !description) {
-        errors.push('Todos los campos son obligatorios.'); // All fields are required
+    if (!brand || !brand.trim()) {
+        errors.brand = 'La marca es obligatoria.';
+    } else if (!/^[A-ZÁÉÍÓÚÑ]/.test(brand.trim())) {
+        errors.brand = 'La marca debe comenzar con una letra mayúscula.';
     }
 
-    if (brand && !/^[A-ZÁÉÍÓÚÑ]/.test(brand.trim())) {
-        errors.push('La marca debe comenzar con una letra mayúscula.'); //The brand must begin with capital letters
-    } 
-
-    if (model && !/^[A-ZÁÉÍÓÚÑ]/.test(model.trim())) {
-        errors.push('El modelo debe comenzar con una letra mayúscula.'); //The model must begin with capital letters
+    if (!model || !model.trim()) {
+        errors.model = 'El modelo es obligatorio.';
+    } else if (!/^[A-ZÁÉÍÓÚÑ0-9]/.test(model.trim())) { // Some models are numbers (e.g. "Peugeot 3008")
+        errors.model = 'El modelo debe comenzar con una letra mayúscula o un número.';
     }
 
-    if (fuelType && !Object.hasOwn(FUEL_LABELS, fuelType)) {
-        errors.push('El combustible seleccionado no es válido.'); // The fuel type must be one of the list (the form can be edited in the browser)
+    if (!fuelType || !Object.hasOwn(FUEL_LABELS, fuelType)) {
+        errors.fuelType = 'El combustible seleccionado no es válido.';
     }
 
-    if (bodyType && !Object.hasOwn(BODY_LABELS, bodyType)) {
-        errors.push('La carrocería seleccionada no es válida.'); // The body type must be one of the list (the form can be edited in the browser)
+    if (!bodyType || !Object.hasOwn(BODY_LABELS, bodyType)) {
+        errors.bodyType = 'La carrocería seleccionada no es válida.';
     }
 
-    if (description && (description.trim().length < 10 || description.trim().length > 300)) {
-        errors.push('La descripción debe tener un mínimo de 10 caracteres y un máximo de 300.'); //The description must be between 10-300 chars
+    if (!description || description.trim().length < 10 || description.trim().length > 300) {
+        errors.description = 'La descripción debe tener un mínimo de 10 caracteres y un máximo de 300.';
     }
 
     const numYear = Number(year);
+    if (!year || !Number.isInteger(numYear) || numYear < 1900 || numYear > 2026) {
+        errors.year = 'El año debe ser un número entero entre 1900 y 2026.';
+    }
+
     const numPrice = Number(lowestPrice);
-
-    if (!Number.isInteger(numYear) || numYear < 1900 || numYear > 2026) {
-        errors.push('El año debe ser un número válido entre 1900 y 2026.'); //The year has to be a whole number between 1900-2026
+    if (!lowestPrice || isNaN(numPrice) || numPrice <= 0) {
+        errors.lowestPrice = 'El precio debe ser un número mayor que 0.';
     }
 
-    if (isNaN(numPrice) || numPrice <= 0) {
-        errors.push('El precio debe ser mayor que 0.'); //The price has to be a number and greater than 0
-    }
-
-    if (brand && model) {  
-        const duplicateVehicle = await findDuplicateVehicles(brand.trim(), model.trim());  //Check if the vehicles are not duplicate
-        if (duplicateVehicle && duplicateVehicle._id.toString() !== editedVehicleId){
-            errors.push('Ya existe este vehículo.');
+    if (brand && model && !errors.brand && !errors.model) {
+        const duplicateVehicle = await findDuplicateVehicles(brand.trim(), model.trim());
+        if (duplicateVehicle && duplicateVehicle._id.toString() !== editedVehicleId) {
+            errors.model = 'Ya existe este vehículo.';
         }
     }
 
     return errors;
 }
 
-// Button of the message page. Every field is always set, so that Mustache does not take a missing one
-// from the outer context. The primary button is dark, the others are outlined
-function messageButton(url, text, icon = 'bi-arrow-left', primary = true) {
-    return { url, text, icon, primary };
-}
-
-// Shows the shared message page as a confirmation (green icon) with the buttons to continue
-function renderConfirmation(res, title, message, buttons) {
-    return res.render('message', { pageTitle: 'Confirmación', title, message, buttons });
-}
-
-// Shows the shared message page as an error (red icon) with a button to the page where the user can continue
-function renderError(res, status, message, redirectUrl, buttonText) {
-    return res.status(status).render('message', {
-        pageTitle: 'Error',
-        isError: true,
-        title: 'Ha ocurrido un error',
-        message,
-        buttons: [messageButton(redirectUrl, buttonText)]
-    });
-}
-
 // Processes the vehicle form, both to create a vehicle (/vehicle/new) and to edit one (/vehicle/:id/edit),
-// so the same code validates and saves the data in both cases
+// validating the data and updating or deleting the image file on disk. The form is always sent with AJAX
+// (public/js/vehicle-form.js), so it answers JSON: { redirect } to the detail page, or the errors (sendJsonError)
 async function saveVehicleForm(req, res) {
-    const vehicleId = req.params.id; // Only exists when editing
-    const formUrl = vehicleId ? `/vehicle/${vehicleId}/edit` : '/vehicle/new';
+    const vehicleId = req.params.id;
 
     const editedVehicle = vehicleId ? await getVehicle(vehicleId) : null;
     if (vehicleId && !editedVehicle) {
-        return renderError(res, 404, 'El vehículo que intentas editar no existe.', '/', 'Volver al catálogo');
+        return sendJsonError(res, 404, 'El vehículo que intentas editar no existe.');
     }
 
-    const errors = await validateVehicleData(req.body, vehicleId);
+    const fieldErrors = await validateVehicleData(req.body, vehicleId);
     if (req.imageRejected) {
-        errors.push(IMAGE_FORMAT_ERROR);
+        fieldErrors.image = IMAGE_FORMAT_ERROR;
     }
 
-    if (errors.length > 0){
-        // Same error page as the offer forms, with a button to go back to the form
-        return renderError(res, 400, errors.join(' '), formUrl, 'Volver al formulario');
+    if (Object.keys(fieldErrors).length > 0) {
+        return sendJsonError(res, 400, Object.values(fieldErrors).join(' '), fieldErrors);
     }
 
-    const {brand, model, year, lowestPrice, fuelType, bodyType, description} = req.body; //Save the form data to a database
+    const { brand, model, year, lowestPrice, fuelType, bodyType, description } = req.body;
+    const removeImage = req.body.removeImage === 'true';
 
-    let imageFilename;
+    let imageFilename = editedVehicle ? (editedVehicle.imageFilename || null) : null;
+
     if (req.file) {
+        // If replacing an existing image during edit, delete the old physical file
+        if (editedVehicle?.imageFilename) {
+            await fs.rm(path.join(UPLOADS_FOLDER, editedVehicle.imageFilename), { force: true });
+        }
         imageFilename = req.file.filename;
-    } else if (editedVehicle) {
-        imageFilename = editedVehicle.imageFilename || null; // When editing without a new image, the previous one is kept
-    } else {
+    } else if (editedVehicle && removeImage && editedVehicle.imageFilename) {
+        // If user clicked "Quitar imagen" during edit, delete the physical file
+        await fs.rm(path.join(UPLOADS_FOLDER, editedVehicle.imageFilename), { force: true });
         imageFilename = null;
     }
 
@@ -280,33 +318,26 @@ async function saveVehicleForm(req, res) {
         fuelType,
         bodyType,
         description: description.trim(),
-        imageFilename: imageFilename
+        imageFilename
     };
 
     if (editedVehicle) {
         await updateVehicle(vehicleId, vehicleData);
-        return renderConfirmation(res, '¡Vehículo actualizado!',
-            `Los cambios en el vehículo ${vehicleData.brand} ${vehicleData.model} se han guardado correctamente.`,
-            [messageButton(`/vehicle/${vehicleId}`, 'Volver al detalle del vehículo')]);
+        return res.json({ redirect: `/vehicle/${vehicleId}` });
     }
 
     const result = await addVehicle(vehicleData);
-
-    renderConfirmation(res, '¡Vehículo añadido al catálogo!',
-        `El vehículo ${vehicleData.brand} ${vehicleData.model} se ha guardado correctamente en el catálogo de IJAM Motors.`,
-        [
-            messageButton(`/vehicle/${result.insertedId}`, 'Ver detalle del vehículo', 'bi-eye'),
-            messageButton('/', 'Volver al inicio', 'bi-arrow-left', false)
-        ]);
+    res.status(201).json({ redirect: `/vehicle/${result.insertedId}` });
 }
 
+// Create vehicle: multer reads the image and the fields of the form, and saveVehicleForm processes them
 router.post('/vehicle/new', upload.single('image'), saveVehicleForm);
 
 // Edit vehicle form: the same view as the new vehicle form, filled with the current data
 router.get('/vehicle/:id/edit', async (req, res) => {
     const vehicle = await getVehicle(req.params.id);
     if (!vehicle) {
-        return renderError(res, 404, 'El vehículo que intentas editar no existe.', '/', 'Volver al catálogo');
+        return renderError(res, 'El vehículo que intentas editar no existe.');
     }
 
     res.render('new-vehicle', {
@@ -314,6 +345,7 @@ router.get('/vehicle/:id/edit', async (req, res) => {
         pageTitle: 'Editar vehículo',
         editing: true,
         vehicleId: vehicle._id.toString(),
+        hasOffers: (vehicle.offers || []).length > 0, // Its lowest price is calculated from the offers, so it cannot be typed
         formAction: `/vehicle/${vehicle._id}/edit`,
         cancelUrl: `/vehicle/${vehicle._id}`,
         fuelOptions: formOptions(FUEL_LABELS, vehicle.fuelType),
@@ -324,104 +356,128 @@ router.get('/vehicle/:id/edit', async (req, res) => {
 // Edit vehicle: processed by the same code as creating a vehicle
 router.post('/vehicle/:id/edit', upload.single('image'), saveVehicleForm);
 
+// Real-time AJAX duplicate check for vehicles, used by public/js/vehicle-form.js while the brand and model are typed.
+// Answers { duplicate: true } or { duplicate: false }. When editing, excludeId stops the vehicle from being its own duplicate
+router.get('/api/vehicles/check-duplicate', async (req, res) => {
+    const brand = typeof req.query.brand === 'string' ? req.query.brand.trim() : '';
+    const model = typeof req.query.model === 'string' ? req.query.model.trim() : '';
+    const excludeId = typeof req.query.excludeId === 'string' ? req.query.excludeId : null;
+
+    if (!brand || !model) {
+        return res.json({ duplicate: false });
+    }
+
+    const existing = await findDuplicateVehicles(brand, model);
+    const duplicate = Boolean(existing && existing._id.toString() !== excludeId);
+    res.json({ duplicate });
+});
+
+// Vehicle detail page, with its offers and the form to add a new one
+router.get('/vehicle/:id', async (req, res) => {
+    const vehicle = await getVehicle(req.params.id);
+    if (!vehicle) {
+        return renderError(res, 'El vehículo solicitado no existe o ha sido eliminado.');
+    }
+
+    res.render('vehicle', {
+        pageTitle: `${vehicle.brand} ${vehicle.model}`,
+        ...toVehicleView(vehicle),
+        offers: (vehicle.offers || []).map(offer => toOfferView(offer, req.params.id)),
+        hasOffers: (vehicle.offers || []).length > 0,
+        siteOptions: formOptions(SITE_LABELS)
+    });
+});
+
+// Delete main vehicle (AJAX: responds with JSON { redirect } or { error })
+router.post('/vehicle/:id/delete', async (req, res) => {
+    const vehicle = await getVehicle(req.params.id);
+    if (!vehicle) {
+        return sendJsonError(res, 404, 'No se pudo encontrar el vehículo que intentas borrar.');
+    }
+
+    await deleteVehicle(req.params.id);
+
+    res.json({ redirect: '/' });
+});
+
+// --- 4. Offers (secondary entity, stored inside their vehicle) ---
+
 // Finds an offer of a vehicle by its id (undefined if the vehicle does not have it)
 function findOffer(vehicle, offerId) {
     return (vehicle?.offers || []).find(offer => offer._id.toString() === offerId);
 }
 
-// Vehicle detail page
-router.get('/vehicle/:id', async (req, res) => {
-    const vehicle = await getVehicle(req.params.id);
-    if (!vehicle) {
-        return renderError(res, 404, 'El vehículo solicitado no existe o ha sido eliminado.', '/', 'Volver al catálogo');
-    }
-
-    const formattedOffers = (vehicle.offers || []).map(offer => ({
+// Adds to an offer the vehicle it belongs to and the formatted texts that the views display
+function toOfferView(offer, vehicleId) {
+    return {
         ...offer,
-        vehicleId: vehicle._id,
+        vehicleId,
         // Always set, so that Mustache does not use the vehicle image when the offer has no image
         imageFilename: offer.imageFilename || null,
         siteLabel: SITE_LABELS[offer.site] || offer.site,
         priceText: Number(offer.price).toLocaleString('es-ES'),
         kmText: Number(offer.kilometers).toLocaleString('es-ES')
-    }));
+    };
+}
 
-    res.render('vehicle', {
-        pageTitle: `${vehicle.brand} ${vehicle.model}`,
-        ...toVehicleView(vehicle),
-        offers: formattedOffers
+// Answer of the routes that create and edit an offer: { html, lowestPriceText }, the card of the offer
+// (views/offer-cards.html) to show it in the page and the lowest price of the vehicle, which may have changed
+async function sendOfferCard(res, status, vehicleId, offerId) {
+    const vehicle = await getVehicle(vehicleId);
+    const offer = toOfferView(findOffer(vehicle, offerId), vehicleId);
+
+    res.render('offer-cards', { offers: [offer] }, (error, html) => {
+        if (error) {
+            return sendJsonError(res, 500, 'La oferta se ha guardado, pero no se ha podido mostrar.');
+        }
+        res.status(status).json({ html, lowestPriceText: toVehicleView(vehicle).priceText });
     });
-});
+}
 
-// Delete main vehicle
-router.post('/vehicle/:id/delete', async (req, res) => {
-    const vehicle = await getVehicle(req.params.id);
-    if (!vehicle) {
-        return renderError(res, 404, 'No se pudo encontrar el vehículo que intentas borrar.', '/', 'Volver al catálogo');
-    }
+// Checks if a vehicle already has an offer with the same site, seller and price.
+// When editing, editedOfferId stops the offer from being reported as a duplicate of itself
+function isDuplicateOffer(offers, { site, seller, price }, editedOfferId = null) {
+    const normalizedSeller = String(seller).trim().toLowerCase();
+    return offers.some(offer =>
+        offer._id.toString() !== editedOfferId &&
+        offer.site === site &&
+        offer.seller.trim().toLowerCase() === normalizedSeller &&
+        offer.price === Number(price)
+    );
+}
 
-    await deleteVehicle(req.params.id);
-
-    renderConfirmation(res, '¡Vehículo eliminado!',
-        `El vehículo ${vehicle.brand} ${vehicle.model} ha sido eliminado correctamente.`,
-        [messageButton('/', 'Volver a la página principal')]);
-});
-
-// Server-side validation helper for secondary entity (offers)
-function validateOfferData(body, existingOffers = [], currentOfferId = null) {
+// Checks the data sent in the offer form and returns the errors of each field ({ field: 'message' })
+function validateOfferData(body, existingOffers = [], editedOfferId = null) {
     const { site, price, kilometers, seller, url, date } = body;
-    const errors = [];
+    const errors = {};
 
-    if (!site || !price || !kilometers || !seller || !url || !date) {
-        errors.push('Todos los campos obligatorios deben estar rellenos.');
-    }
-
-    if (site && !Object.hasOwn(SITE_LABELS, site)) {
-        errors.push('La página de origen seleccionada no es válida.');
+    if (!site || !Object.hasOwn(SITE_LABELS, site)) {
+        errors.site = 'La página de origen seleccionada no es válida.';
     }
 
     const numPrice = Number(price);
-    if (isNaN(numPrice) || numPrice <= 0 || numPrice > 1000000) {
-        errors.push('El precio debe ser un número válido mayor que 0.');
+    if (!price || isNaN(numPrice) || numPrice <= 0 || numPrice > 1000000) {
+        errors.price = 'El precio debe ser un número válido entre 1 y 1.000.000 €.';
     }
 
     const numKm = Number(kilometers);
-    if (isNaN(numKm) || numKm < 0 || numKm > 2000000) {
-        errors.push('El kilometraje debe ser un número válido igual o mayor que 0.');
+    if (!kilometers || isNaN(numKm) || numKm < 0 || numKm > 2000000) {
+        errors.kilometers = 'El kilometraje debe ser un número válido entre 0 y 2.000.000 km.';
     }
 
-    if (seller && (seller.trim().length < 2 || seller.trim().length > 80)) {
-        errors.push('El nombre del vendedor debe tener entre 2 y 80 caracteres.');
+    if (!seller || seller.trim().length < 2 || seller.trim().length > 80) {
+        errors.seller = 'El nombre del vendedor debe tener entre 2 y 80 caracteres.';
+    } else if (isDuplicateOffer(existingOffers, body, editedOfferId)) {
+        errors.seller = 'Ya existe una oferta idéntica (mismo portal, vendedor y precio) para este vehículo.';
     }
 
-    if (url) {
-        try {
-            // Only web links are allowed: a "javascript:" link would run code when "Ver anuncio" is clicked
-            const protocol = new URL(url).protocol;
-            if (protocol !== 'http:' && protocol !== 'https:') {
-                errors.push('El enlace al anuncio original debe empezar por http:// o https://.');
-            }
-        } catch {
-            errors.push('El enlace al anuncio original no tiene un formato de URL válido.');
-        }
+    // Only web links are allowed: a "javascript:" link would run code when "Ver anuncio" is clicked
+    if (!url || !/^https?:\/\/.+/.test(url.trim()) || !URL.canParse(url)) {
+        errors.url = 'El enlace al anuncio original debe ser una URL válida que empiece por http:// o https://.';
     }
 
-    if (date && isNaN(Date.parse(date))) {
-        errors.push('La fecha de publicación no es válida.');
-    }
-
-    // Check duplicate offer (same site, seller and price on the same vehicle)
-    const isDuplicate = existingOffers.some(offer => {
-        if (currentOfferId && offer._id.toString() === currentOfferId) return false;
-        return (
-            offer.site === site &&
-            offer.seller.trim().toLowerCase() === (seller || '').trim().toLowerCase() &&
-            Number(offer.price) === numPrice
-        );
-    });
-
-    if (isDuplicate) {
-        errors.push('Ya existe una oferta idéntica (mismo portal, vendedor y precio) para este vehículo.');
+    if (!date || isNaN(Date.parse(date))) {
+        errors.date = 'La fecha de publicación no es válida.';
     }
 
     return errors;
@@ -441,100 +497,86 @@ function buildOfferData(body, imageFilename) {
     };
 }
 
-// Create secondary entity (Offer)
+// Real-time AJAX duplicate check for offers (same site, seller and price on the same vehicle), used by
+// public/js/vehicle-detail.js before sending an offer form. Answers { duplicate: true } or { duplicate: false }
+router.get('/vehicle/:id/offers/check-duplicate', async (req, res) => {
+    const vehicle = await getVehicle(req.params.id);
+    if (!vehicle) {
+        return sendJsonError(res, 404, 'El vehículo solicitado no existe.');
+    }
+
+    const duplicate = isDuplicateOffer(vehicle.offers || [], req.query, req.query.excludeId);
+    res.json({ duplicate });
+});
+
+// Create secondary entity (Offer) via AJAX. Answers the card of the new offer and the new lowest price (sendOfferCard)
 router.post('/vehicle/:id/offers', upload.single('image'), async (req, res) => {
     const vehicle = await getVehicle(req.params.id);
     if (!vehicle) {
-        return renderError(res, 404, 'El vehículo al que intentas añadir la oferta no existe.', '/', 'Volver al catálogo');
+        return sendJsonError(res, 404, 'El vehículo al que intentas añadir la oferta no existe.');
     }
 
     const errors = validateOfferData(req.body, vehicle.offers || []);
     if (req.imageRejected) {
-        errors.push(IMAGE_FORMAT_ERROR);
+        errors.image = IMAGE_FORMAT_ERROR;
     }
-    if (errors.length > 0) {
-        return renderError(res, 400, errors.join(' '), `/vehicle/${req.params.id}`, 'Volver al vehículo');
+    if (Object.keys(errors).length > 0) {
+        return sendJsonError(res, 400, Object.values(errors).join(' '), errors);
     }
 
     const offerData = buildOfferData(req.body, req.file ? req.file.filename : null);
+    const offerId = await addOfferToVehicle(req.params.id, offerData);
 
-    await addOfferToVehicle(req.params.id, offerData);
-
-    renderConfirmation(res, '¡Oferta añadida!',
-        'La nueva oferta se ha vinculado correctamente al vehículo.',
-        [messageButton(`/vehicle/${req.params.id}`, 'Volver al detalle del vehículo')]);
+    await sendOfferCard(res, 201, req.params.id, offerId);
 });
 
-// Delete secondary entity (Offer)
-router.post('/vehicle/:id/offers/:offerId/delete', async (req, res) => {
-    const vehicle = await getVehicle(req.params.id);
-    if (!vehicle) {
-        return renderError(res, 404, 'El vehículo solicitado no existe.', '/', 'Volver al catálogo');
-    }
-
-    // The offer must exist, so a wrong id shows the error page instead of failing or confirming a delete that did not happen
-    if (!findOffer(vehicle, req.params.offerId)) {
-        return renderError(res, 404, 'La oferta que intentas borrar no existe.', `/vehicle/${req.params.id}`, 'Volver al vehículo');
-    }
-
-    await deleteOfferFromVehicle(req.params.id, req.params.offerId);
-
-    renderConfirmation(res, '¡Oferta eliminada!',
-        'La oferta ha sido eliminada de este vehículo.',
-        [messageButton(`/vehicle/${req.params.id}`, 'Volver al detalle del vehículo')]);
-});
-
-// Show edit form for a specific offer
-router.get('/vehicle/:id/offers/:offerId/edit', async (req, res) => {
-    const vehicle = await getVehicle(req.params.id);
-    if (!vehicle) {
-        return renderError(res, 404, 'El vehículo solicitado no existe.', '/', 'Volver al catálogo');
-    }
-
-    const offer = findOffer(vehicle, req.params.offerId);
-    if (!offer) {
-        return renderError(res, 404, 'La oferta que intentas editar no existe.', `/vehicle/${req.params.id}`, 'Volver al vehículo');
-    }
-
-    res.render('edit-offer', {
-        pageTitle: 'Editar oferta',
-        vehicleId: vehicle._id,
-        vehicleName: `${vehicle.brand} ${vehicle.model}`,
-        offer,
-        siteOptions: formOptions(SITE_LABELS, offer.site)
-    });
-});
-
-// Process edit form for a specific offer
+// Process in-place edit for a specific offer (AJAX). Answers the updated card and the lowest price (sendOfferCard)
 router.post('/vehicle/:id/offers/:offerId/edit', upload.single('image'), async (req, res) => {
     const vehicle = await getVehicle(req.params.id);
     if (!vehicle) {
-        return renderError(res, 404, 'El vehículo solicitado no existe.', '/', 'Volver al catálogo');
+        return sendJsonError(res, 404, 'El vehículo solicitado no existe.');
     }
 
     const existingOffer = findOffer(vehicle, req.params.offerId);
     if (!existingOffer) {
-        return renderError(res, 404, 'La oferta que intentas modificar no existe.', `/vehicle/${req.params.id}`, 'Volver al vehículo');
+        return sendJsonError(res, 404, 'La oferta que intentas modificar no existe.');
     }
 
     const errors = validateOfferData(req.body, vehicle.offers || [], req.params.offerId);
     if (req.imageRejected) {
-        errors.push(IMAGE_FORMAT_ERROR);
+        errors.image = IMAGE_FORMAT_ERROR;
     }
-    if (errors.length > 0) {
-        return renderError(res, 400, errors.join(' '), `/vehicle/${req.params.id}/offers/${req.params.offerId}/edit`, 'Volver al formulario de edición');
+    if (Object.keys(errors).length > 0) {
+        return sendJsonError(res, 400, Object.values(errors).join(' '), errors);
     }
 
     // Keep previous image if no new file is uploaded
     const updatedFields = buildOfferData(req.body, req.file ? req.file.filename : (existingOffer.imageFilename || null));
-
     await updateOfferInVehicle(req.params.id, req.params.offerId, updatedFields);
 
-    renderConfirmation(res, '¡Oferta actualizada!',
-        'Los cambios en la oferta se han guardado correctamente.',
-        [messageButton(`/vehicle/${req.params.id}`, 'Volver al detalle del vehículo')]);
+    await sendOfferCard(res, 200, req.params.id, req.params.offerId);
 });
 
+// Delete secondary entity (Offer) via AJAX. Answers { lowestPriceText }, the lowest price after deleting it
+router.post('/vehicle/:id/offers/:offerId/delete', async (req, res) => {
+    const vehicle = await getVehicle(req.params.id);
+    if (!vehicle) {
+        return sendJsonError(res, 404, 'El vehículo solicitado no existe.');
+    }
+
+    if (!findOffer(vehicle, req.params.offerId)) {
+        return sendJsonError(res, 404, 'La oferta que intentas borrar no existe.');
+    }
+
+    await deleteOfferFromVehicle(req.params.id, req.params.offerId);
+
+    // Reload vehicle to get the updated lowestPrice
+    const updatedVehicle = await getVehicle(req.params.id);
+
+    res.json({ lowestPriceText: toVehicleView(updatedVehicle).priceText });
+});
+
+// --- 5. Images saved in the uploads folder ---
 
 // Sends an image from the uploads folder (used for vehicle and offer images)
 function sendUploadedImage(res, imageFilename) {
